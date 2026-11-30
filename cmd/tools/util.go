@@ -265,7 +265,7 @@ var (
 
 	// versionGatedPerfObjects maps perf objects to the first ONTAP version that has them
 	versionGatedPerfObjects = map[string]string{
-		"workload_queue_combined": "9.20",
+		"workload_queue_combined": "9.20.1",
 	}
 
 	// Excludes these Rest gaps from logs
@@ -1015,7 +1015,7 @@ func processZAPIPerfCounters(path string, client *zapi.Client, clusterVersion st
 		}
 
 		if response, err = client.Invoke(""); err != nil {
-			handlePerfLookupFailure(model.Query, path, clusterVersion, err)
+			handlePerfLookupFailure(model.Query, path, clusterVersion, false, err)
 			return nil
 		}
 		// fetch counter elements
@@ -1450,9 +1450,10 @@ func processRestPerfCounters(path string, client *rest.Client, metricsPanelMap m
 
 var exitFn = os.Exit
 
-// handlePerfLookupFailure warns when a version-gated object is missing because the cluster is too old,
-// and exits when it should exist, since counter.yaml would otherwise hide the failure.
-func handlePerfLookupFailure(query, path, clusterVersion string, err error) {
+// handlePerfLookupFailure warns when a version-gated object is missing because the cluster is too old.
+// When the object should exist, a fatal lookup exits, since counter.yaml would otherwise hide the failure.
+// ZapiPerf lookups are not fatal because clusters can run without ZAPI.
+func handlePerfLookupFailure(query, path, clusterVersion string, fatal bool, err error) {
 	minVersion, gated := versionGatedPerfObjects[query]
 	if !gated {
 		fmt.Printf("error while invoking api %+v\n", err)
@@ -1460,6 +1461,10 @@ func handlePerfLookupFailure(query, path, clusterVersion string, err error) {
 	}
 	if ok, verErr := harvestversion.AtLeast(clusterVersion, minVersion); verErr == nil && !ok {
 		fmt.Printf("warning: %s requires ONTAP %s+, cluster is %s. Using counter.yaml for %s\n", query, minVersion, clusterVersion, path)
+		return
+	}
+	if !fatal {
+		fmt.Printf("error while invoking api %+v\n", err)
 		return
 	}
 	fmt.Printf("error: %s lookup failed on ONTAP %q for %s: %v\n", query, clusterVersion, path, err)
@@ -1536,7 +1541,7 @@ func processStatPerfCounters(path string, client *rest.Client, clusterVersion st
 		}
 		records, err = rest.FetchPost(client, nil, "api/private/cli", cliCommand)
 		if err != nil {
-			handlePerfLookupFailure(model.Query, path, clusterVersion, err)
+			handlePerfLookupFailure(model.Query, path, clusterVersion, true, err)
 			return nil
 		}
 		if len(records) == 0 {

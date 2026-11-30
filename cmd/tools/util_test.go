@@ -207,18 +207,21 @@ func TestHandlePerfLookupFailure(t *testing.T) {
 		name      string
 		query     string
 		version   string
+		fatal     bool
 		wantWarn  bool
 		wantError bool
 		wantExit  bool
 	}{
-		{"older 9.16.1", "workload_queue_combined", "9.16.1", true, false, false},
-		{"older 9.19.1", "workload_queue_combined", "9.19.1", true, false, false},
-		{"minimum 9.20.0", "workload_queue_combined", "9.20.0", false, true, true},
-		{"newer 9.20.1", "workload_queue_combined", "9.20.1", false, true, true},
-		{"newer 9.21.0", "workload_queue_combined", "9.21.0", false, true, true},
-		{"empty version", "workload_queue_combined", "", false, true, true},
-		{"unparsable version", "workload_queue_combined", "bogus", false, true, true},
-		{"not gated", "volume", "9.16.1", false, true, false},
+		{"older 9.16.1", "workload_queue_combined", "9.16.1", true, true, false, false},
+		{"older 9.19.1", "workload_queue_combined", "9.19.1", true, true, false, false},
+		{"older 9.20.0", "workload_queue_combined", "9.20.0", true, true, false, false},
+		{"minimum 9.20.1", "workload_queue_combined", "9.20.1", true, false, true, true},
+		{"newer 9.21.0", "workload_queue_combined", "9.21.0", true, false, true, true},
+		{"empty version", "workload_queue_combined", "", true, false, true, true},
+		{"unparsable version", "workload_queue_combined", "bogus", true, false, true, true},
+		{"zapiperf older 9.16.1", "workload_queue_combined", "9.16.1", false, true, false, false},
+		{"zapiperf minimum 9.20.1", "workload_queue_combined", "9.20.1", false, false, true, false},
+		{"not gated", "volume", "9.16.1", true, false, true, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -228,7 +231,7 @@ func TestHandlePerfLookupFailure(t *testing.T) {
 			exitFn = func(code int) { exited = code == 1 }
 
 			out := captureStdout(t, func() {
-				handlePerfLookupFailure(tt.query, path, tt.version, cause)
+				handlePerfLookupFailure(tt.query, path, tt.version, tt.fatal, cause)
 			})
 
 			if got := strings.HasPrefix(out, "warning:"); got != tt.wantWarn {
@@ -263,7 +266,7 @@ func qosQueueCounters(t *testing.T, counters map[string]Counter) map[string]Coun
 	return result
 }
 
-// TestProcessExternalCounters_QosQueueAddedWhenMissing covers clusters older than 9.20
+// TestProcessExternalCounters_QosQueueAddedWhenMissing covers clusters older than 9.20.1
 func TestProcessExternalCounters_QosQueueAddedWhenMissing(t *testing.T) {
 	got := qosQueueCounters(t, make(map[string]Counter))
 	if len(got) == 0 {
@@ -286,17 +289,17 @@ func TestProcessExternalCounters_QosQueueAddedWhenMissing(t *testing.T) {
 	}
 }
 
-// TestProcessExternalCounters_QosQueueMergesWithLiveCounters covers 9.20+ clusters, where live counters exist
+// TestProcessExternalCounters_QosQueueMergesWithLiveCounters covers 9.20.1+ clusters, where live counters exist
 func TestProcessExternalCounters_QosQueueMergesWithLiveCounters(t *testing.T) {
 	live := map[string]Counter{
 		"qos_queue_iops_total": {
 			Name:        "qos_queue_iops_total",
 			Description: "live description",
 			APIs: []MetricDef{
-				{API: "StatPerf", Endpoint: "workload_queue_combined", ONTAPCounter: "iops_total", Unit: "none", Type: "rate",
-					Template: "conf/statperf/9.20.1/workload_queue_combined.yaml"},
-				{API: "ZapiPerf", Endpoint: "perf-object-get-instances workload_queue_combined", ONTAPCounter: "iops_total", Unit: "none", Type: "rate",
-					Template: "conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml"},
+				{API: "StatPerf", Endpoint: "workload_queue_combined", ONTAPCounter: "iops_total", Unit: "per_sec", Type: "delta",
+					BaseCounter: "live_base", Template: "conf/statperf/9.20.1/workload_queue_combined.yaml"},
+				{API: "ZapiPerf", Endpoint: "perf-object-get-instances workload_queue_combined", ONTAPCounter: "iops_total", Unit: "per_sec", Type: "delta",
+					BaseCounter: "live_base", Template: "conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml"},
 			},
 		},
 	}
@@ -312,8 +315,12 @@ func TestProcessExternalCounters_QosQueueMergesWithLiveCounters(t *testing.T) {
 		t.Fatalf("expected 2 APIs, got %+v", c.APIs)
 	}
 	for _, api := range c.APIs {
-		if api.Unit != "none" || api.Type != "rate" || api.ONTAPCounter != "iops_total" {
-			t.Errorf("unexpected API values after merge: %+v", api)
+		if api.Unit != "none" || api.Type != "rate" {
+			t.Errorf("%s: expected counter.yaml unit and type to win, got %+v", api.API, api)
+		}
+		// counter.yaml has no BaseCounter for iops_total, and empty fields never override
+		if api.BaseCounter != "live_base" {
+			t.Errorf("%s: expected the live base counter to be kept, got %q", api.API, api.BaseCounter)
 		}
 	}
 }
@@ -375,6 +382,26 @@ func TestQosQueueCountersMatchTemplates(t *testing.T) {
 		}
 		if found != len(defined) {
 			t.Errorf("%s: template exports %d counters but counter.yaml defines %d qos_queue counters", api, found, len(defined))
+		}
+	}
+
+	for name, def := range defined {
+		apis := make(map[string]MetricDef)
+		for _, a := range def.APIs {
+			apis[a.API] = a
+		}
+		stat, zapi := apis["StatPerf"], apis["ZapiPerf"]
+		if stat.Type == "" || zapi.Type == "" {
+			t.Errorf("%s: expected a Type on both APIs, got StatPerf %q ZapiPerf %q", name, stat.Type, zapi.Type)
+		}
+		if stat.Unit == "" || stat.Unit != zapi.Unit {
+			t.Errorf("%s: expected the same non-empty Unit, got StatPerf %q ZapiPerf %q", name, stat.Unit, zapi.Unit)
+		}
+		if stat.BaseCounter != zapi.BaseCounter {
+			t.Errorf("%s: expected the same BaseCounter, got StatPerf %q ZapiPerf %q", name, stat.BaseCounter, zapi.BaseCounter)
+		}
+		if stat.BaseCounter == "" && stat.Type != "rate" {
+			t.Errorf("%s: expected a BaseCounter for a non-rate counter", name)
 		}
 	}
 }
