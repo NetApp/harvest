@@ -5,7 +5,7 @@ go 1.27
 replace github.com/netapp/harvest/v2 => ../
 
 require (
-	github.com/carlmjohnson/requests/v2 v2.26.0
+	github.com/gophertools/requests/v2 v2.26.0
 	github.com/netapp/harvest/v2 v2.0.0-20260810113142-174afaf73702
 	golang.org/x/text v0.44.0
 )
