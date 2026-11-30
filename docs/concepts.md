@@ -29,7 +29,7 @@ The poller is the resident daemon process that coordinates the collectors and ex
 
 ## Collectors
 
-Collectors implement the necessary protocol required to speak to the cluster. Harvest ships with ZAPI, REST, EMS, StorageGRID, E-Series, Cisco (`CiscoRest`), and Arista (`AristaRest`) collectors. Collectors use a set of per-object template files to determine which metrics to collect.
+Collectors implement the necessary protocol required to speak to the cluster. Harvest ships with collectors for ONTAP, StorageGRID, E-Series, Cisco Nexus switches, and Arista switches. See the `collectors` entry in [Pollers](configure-harvest-basic.md#pollers) for the full list of collector names. Collectors use a set of per-object template files to determine which metrics to collect.
 
 **More information:**
 
