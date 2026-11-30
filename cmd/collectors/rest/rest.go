@@ -506,6 +506,8 @@ func (r *Rest) pollData(records []gjson.Result, oldInstances *set.Set, seen *set
 
 // ProcessEndPoint fetches the endpoint one page at a time and passes each page to processBatch,
 // so only one page is held in memory. It returns errs.ErrNoInstance when the endpoint has no records.
+// Pages are applied as they arrive: if a later page fails, earlier pages stay applied, so in that poll
+// only some instances carry this endpoint's metrics and labels.
 func (r *Rest) ProcessEndPoint(e *EndPoint, processBatch func([]gjson.Result, int64) error) error {
 	r.Logger.Debug("Fetching data", slog.String("href", e.Prop.Href))
 	if e.Prop.Href == "" {
@@ -640,19 +642,15 @@ func (r *Rest) LoadPlugin(kind string, abc *plugin.AbstractPlugin) plugin.Plugin
 }
 
 // HandleResults function is used for handling the rest response for parent as well as endpoints calls,
-// isEndPoint would be true only for the endpoint call, and it can't create/delete instance.
+// isImmutable would be true only for the endpoint call, and it can't create/delete instance.
 // seen holds the instance keys already processed by this fetch (the main object or one endpoint), so duplicates
-// are found across pages. A nil seen checks for duplicates within result only.
+// are found across pages. seen must not be nil.
 func (r *Rest) HandleResults(mat *matrix.Matrix, result []gjson.Result, prop *prop, isImmutable bool, oldInstances *set.Set, seen *set.Set, timestamp int64) (uint64, uint64) {
 	var (
 		err         error
 		count       uint64
 		numPartials uint64
 	)
-
-	if seen == nil {
-		seen = set.New()
-	}
 
 	for _, instanceData := range result {
 		var (

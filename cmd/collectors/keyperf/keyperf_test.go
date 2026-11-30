@@ -172,7 +172,7 @@ func (kp *KeyPerf) testPollInstanceAndDataWithMetrics(t *testing.T, pollDataFile
 func processAndCookCounters(kp *KeyPerf, pollData []gjson.Result, prevMat *matrix.Matrix) (map[string]*matrix.Matrix, uint64, error) {
 	curMat := prevMat.CloneForCollection()
 	curMat.Reset()
-	metricCount, _, _ := kp.processPerfRecords(pollData, curMat, set.New(), nil, time.Now().UnixNano()/collector2.BILLION)
+	metricCount, _, _ := kp.processPerfRecords(pollData, curMat, set.New(), set.New(), time.Now().UnixNano()/collector2.BILLION)
 	got, err := kp.cookCounters(curMat, prevMat)
 	return got, metricCount, err
 }
