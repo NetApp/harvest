@@ -141,12 +141,27 @@ func visitDashboard(dirs []string, metricsPanelMap map[string]tools.PanelData, e
 	}
 }
 
+// dashboardSlug approximates Grafana's URL slug for a dashboard title.
+func dashboardSlug(title string) string {
+	s := strings.ToLower(strings.Replace(title, ": ", "3a-", 1))
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == ' ':
+			b.WriteRune('-')
+		case r == '-' || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'):
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
 func visitExpressions(data []byte, metricsPanelMap map[string]tools.PanelData) {
 	// collect all expressions
 	expressions := make([]grafana.ExprP, 0)
 	dashboard := gjson.GetBytes(data, "title").String()
 	uid := gjson.GetBytes(data, "uid").String()
-	link := "d/" + uid + "/" + strings.ToLower(strings.Replace(dashboard, ": ", "3a-", 1)) + "?orgId=1&viewPanel="
+	link := "d/" + uid + "/" + dashboardSlug(dashboard) + "?orgId=1&viewPanel="
 	gjson.GetBytes(data, "panels").ForEach(func(key, value gjson.Result) bool {
 		grafana.DoTarget("", "", key, value, func(path string, expr string, kind string, id string, title string, rowTitle string) {
 			expressions = append(expressions, grafana.NewExpr(path, expr, kind, id, title, rowTitle))

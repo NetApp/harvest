@@ -1586,9 +1586,9 @@ The `eseries_mel_events` metric is visualized in the following Grafana dashboard
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: MEL Events | Highlights | stat | [Distinct Events](/d/eseries-mel/e-series3a-mel events?orgId=1&viewPanel=4) |
-| E-Series: MEL Events | Highlights | piechart | [Events by Severity](/d/eseries-mel/e-series3a-mel events?orgId=1&viewPanel=5) |
-| E-Series: MEL Events | Highlights | table | [MEL Events (${__from:date:YYYY-MM-DD HH:mm} to ${__to:date:YYYY-MM-DD HH:mm})](/d/eseries-mel/e-series3a-mel events?orgId=1&viewPanel=6) |
+| E-Series: MEL Events | Highlights | stat | [Distinct Events](/d/eseries-mel/e-series3a-mel-events?orgId=1&viewPanel=4) |
+| E-Series: MEL Events | Highlights | piechart | [Events by Severity](/d/eseries-mel/e-series3a-mel-events?orgId=1&viewPanel=5) |
+| E-Series: MEL Events | Highlights | table | [MEL Events (${__from:date:YYYY-MM-DD HH:mm} to ${__to:date:YYYY-MM-DD HH:mm})](/d/eseries-mel/e-series3a-mel-events?orgId=1&viewPanel=6) |
 ///
 
 
@@ -2097,8 +2097,8 @@ The `eseries_ssd_cache_additional_capacity` metric is visualized in the followin
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=11) |
-| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Additional Capacity Allowed](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=18) |
+| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=11) |
+| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Additional Capacity Allowed](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=18) |
 ///
 
 
@@ -2117,7 +2117,7 @@ The `eseries_ssd_cache_allocated_size` metric is visualized in the following Gra
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Allocated Size](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=13) |
+| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Allocated Size](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=13) |
 ///
 
 
@@ -2136,8 +2136,8 @@ The `eseries_ssd_cache_allocation_percent` metric is visualized in the following
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Highlights | timeseries | [Top $TopResources Cache Allocation %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=83) |
-| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Allocation %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=15) |
+| E-Series: SSD Cache | Highlights | timeseries | [Top $TopResources Cache Allocation %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=83) |
+| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Allocation %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=15) |
 ///
 
 
@@ -2156,7 +2156,7 @@ The `eseries_ssd_cache_available_size` metric is visualized in the following Gra
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Available Size](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=14) |
+| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Available Size](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=14) |
 ///
 
 
@@ -2175,7 +2175,7 @@ The `eseries_ssd_cache_complete_cache_miss_block_ops` metric is visualized in th
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Cache Miss Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=65) |
+| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Cache Miss Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=65) |
 ///
 
 
@@ -2194,7 +2194,7 @@ The `eseries_ssd_cache_complete_cache_miss_ops` metric is visualized in the foll
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Cache Miss IOPS](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=55) |
+| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Cache Miss IOPS](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=55) |
 ///
 
 
@@ -2213,7 +2213,7 @@ The `eseries_ssd_cache_complete_cache_miss_percent` metric is visualized in the 
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Complete Cache Miss %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=44) |
+| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Complete Cache Miss %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=44) |
 ///
 
 
@@ -2232,8 +2232,8 @@ The `eseries_ssd_cache_current_capacity` metric is visualized in the following G
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=11) |
-| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Current Capacity](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=12) |
+| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=11) |
+| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Current Capacity](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=12) |
 ///
 
 
@@ -2252,7 +2252,7 @@ The `eseries_ssd_cache_drive_labels` metric is visualized in the following Grafa
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Drives | table | [SSD Cache Drives](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=21) |
+| E-Series: SSD Cache | Drives | table | [SSD Cache Drives](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=21) |
 ///
 
 
@@ -2271,7 +2271,7 @@ The `eseries_ssd_cache_drive_raw_capacity` metric is visualized in the following
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Drives | table | [SSD Cache Drives](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=21) |
+| E-Series: SSD Cache | Drives | table | [SSD Cache Drives](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=21) |
 ///
 
 
@@ -2290,7 +2290,7 @@ The `eseries_ssd_cache_full_cache_hit_block_ops` metric is visualized in the fol
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Full Cache Hit Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=63) |
+| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Full Cache Hit Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=63) |
 ///
 
 
@@ -2309,7 +2309,7 @@ The `eseries_ssd_cache_full_cache_hit_ops` metric is visualized in the following
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Full Cache Hit IOPS](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=53) |
+| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Full Cache Hit IOPS](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=53) |
 ///
 
 
@@ -2328,7 +2328,7 @@ The `eseries_ssd_cache_full_cache_hit_percent` metric is visualized in the follo
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Full Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=42) |
+| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Full Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=42) |
 ///
 
 
@@ -2347,8 +2347,8 @@ The `eseries_ssd_cache_hit_percent` metric is visualized in the following Grafan
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Highlights | timeseries | [Top $TopResources Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=2) |
-| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=41) |
+| E-Series: SSD Cache | Highlights | timeseries | [Top $TopResources Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=2) |
+| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=41) |
 ///
 
 
@@ -2367,7 +2367,7 @@ The `eseries_ssd_cache_invalidate_ops` metric is visualized in the following Gra
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Invalidate Ops/s](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=73) |
+| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Invalidate Ops/s](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=73) |
 ///
 
 
@@ -2386,7 +2386,7 @@ The `eseries_ssd_cache_labels` metric is visualized in the following Grafana das
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=11) |
+| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=11) |
 ///
 
 
@@ -2405,8 +2405,8 @@ The `eseries_ssd_cache_max_capacity` metric is visualized in the following Grafa
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=11) |
-| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Maximum Capacity Allowed](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=17) |
+| E-Series: SSD Cache | Capacity | table | [SSD Cache Overview](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=11) |
+| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Maximum Capacity Allowed](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=17) |
 ///
 
 
@@ -2425,7 +2425,7 @@ The `eseries_ssd_cache_partial_cache_hit_block_ops` metric is visualized in the 
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Partial Cache Hit Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=64) |
+| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Partial Cache Hit Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=64) |
 ///
 
 
@@ -2444,7 +2444,7 @@ The `eseries_ssd_cache_partial_cache_hit_ops` metric is visualized in the follow
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Partial Cache Hit IOPS](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=54) |
+| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Partial Cache Hit IOPS](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=54) |
 ///
 
 
@@ -2463,7 +2463,7 @@ The `eseries_ssd_cache_partial_cache_hit_percent` metric is visualized in the fo
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Partial Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=43) |
+| E-Series: SSD Cache | Cache Hit Performance | timeseries | [Top $TopResources Partial Cache Hit %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=43) |
 ///
 
 
@@ -2482,7 +2482,7 @@ The `eseries_ssd_cache_populate_on_read_ops` metric is visualized in the followi
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Populate-on-Read IOPS](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=56) |
+| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Populate-on-Read IOPS](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=56) |
 ///
 
 
@@ -2501,7 +2501,7 @@ The `eseries_ssd_cache_populate_on_write_ops` metric is visualized in the follow
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Populate-on-Write IOPS](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=57) |
+| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Populate-on-Write IOPS](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=57) |
 ///
 
 
@@ -2520,7 +2520,7 @@ The `eseries_ssd_cache_populated_clean_size` metric is visualized in the followi
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Populated Clean Size](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=71) |
+| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Populated Clean Size](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=71) |
 ///
 
 
@@ -2539,7 +2539,7 @@ The `eseries_ssd_cache_populated_dirty_size` metric is visualized in the followi
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Populated Dirty Size](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=72) |
+| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Populated Dirty Size](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=72) |
 ///
 
 
@@ -2558,7 +2558,7 @@ The `eseries_ssd_cache_read_block_ops` metric is visualized in the following Gra
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Read Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=61) |
+| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Read Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=61) |
 ///
 
 
@@ -2577,7 +2577,7 @@ The `eseries_ssd_cache_read_ops` metric is visualized in the following Grafana d
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Read IOPS](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=51) |
+| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Read IOPS](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=51) |
 ///
 
 
@@ -2596,7 +2596,7 @@ The `eseries_ssd_cache_recycle_ops` metric is visualized in the following Grafan
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Recycle Ops/s](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=74) |
+| E-Series: SSD Cache | Cache Sizing | timeseries | [Top $TopResources Recycle Ops/s](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=74) |
 ///
 
 
@@ -2615,8 +2615,8 @@ The `eseries_ssd_cache_utilization_percent` metric is visualized in the followin
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Highlights | timeseries | [Top $TopResources Cache Utilization %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=84) |
-| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Utilization %](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=16) |
+| E-Series: SSD Cache | Highlights | timeseries | [Top $TopResources Cache Utilization %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=84) |
+| E-Series: SSD Cache | Capacity | timeseries | [Top $TopResources Utilization %](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=16) |
 ///
 
 
@@ -2635,7 +2635,7 @@ The `eseries_ssd_cache_volume_labels` metric is visualized in the following Graf
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Cached Volumes | table | [Cached Volumes](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=31) |
+| E-Series: SSD Cache | Cached Volumes | table | [Cached Volumes](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=31) |
 ///
 
 
@@ -2654,7 +2654,7 @@ The `eseries_ssd_cache_write_block_ops` metric is visualized in the following Gr
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Write Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=62) |
+| E-Series: SSD Cache | Block Operations | timeseries | [Top $TopResources Write Block Ops/s](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=62) |
 ///
 
 
@@ -2673,7 +2673,7 @@ The `eseries_ssd_cache_write_ops` metric is visualized in the following Grafana 
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Write IOPS](/d/eseries-ssd-cache/e-series3a-ssd cache?orgId=1&viewPanel=52) |
+| E-Series: SSD Cache | IOPS | timeseries | [Top $TopResources Write IOPS](/d/eseries-ssd-cache/e-series3a-ssd-cache?orgId=1&viewPanel=52) |
 ///
 
 

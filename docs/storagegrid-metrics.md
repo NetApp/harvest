@@ -294,7 +294,7 @@ The `storagegrid_private_load_balancer_storage_request_count` metric is visualiz
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| ONTAP: StorageGrid FabricPool | Highlights | timeseries | [Top $TopResources Load Balancer Request Completion Rates by Policy](/d/cdot-storagegrid-fabricpool/ontap3a-storagegrid fabricpool?orgId=1&viewPanel=41) |
+| ONTAP: StorageGrid FabricPool | Highlights | timeseries | [Top $TopResources Load Balancer Request Completion Rates by Policy](/d/cdot-storagegrid-fabricpool/ontap3a-storagegrid-fabricpool?orgId=1&viewPanel=41) |
 | StorageGrid: Overview | Performance | timeseries | [Error rate (requests/second)](/d/storagegrid-overview/storagegrid3a-overview?orgId=1&viewPanel=30) |
 | StorageGrid: Overview | Performance | timeseries | [Average request duration (non-error)](/d/storagegrid-overview/storagegrid3a-overview?orgId=1&viewPanel=32) |
 | StorageGrid: Overview | Traffic Classification | timeseries | [Top $TopResources Load Balancer Request Completion Rates by Policy](/d/storagegrid-overview/storagegrid3a-overview?orgId=1&viewPanel=47) |
@@ -338,7 +338,7 @@ The `storagegrid_private_load_balancer_storage_rx_bytes` metric is visualized in
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| ONTAP: StorageGrid FabricPool | Highlights | timeseries | [Top $TopResources Load Balancer Request Traffic by Policy](/d/cdot-storagegrid-fabricpool/ontap3a-storagegrid fabricpool?orgId=1&viewPanel=39) |
+| ONTAP: StorageGrid FabricPool | Highlights | timeseries | [Top $TopResources Load Balancer Request Traffic by Policy](/d/cdot-storagegrid-fabricpool/ontap3a-storagegrid-fabricpool?orgId=1&viewPanel=39) |
 | StorageGrid: Overview | Traffic Classification | timeseries | [Top $TopResources Load Balancer Request Traffic by Policy](/d/storagegrid-overview/storagegrid3a-overview?orgId=1&viewPanel=46) |
 ///
 
@@ -358,7 +358,7 @@ The `storagegrid_private_load_balancer_storage_tx_bytes` metric is visualized in
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
-| ONTAP: StorageGrid FabricPool | Highlights | timeseries | [Top $TopResources Load Balancer Request Traffic by Policy](/d/cdot-storagegrid-fabricpool/ontap3a-storagegrid fabricpool?orgId=1&viewPanel=39) |
+| ONTAP: StorageGrid FabricPool | Highlights | timeseries | [Top $TopResources Load Balancer Request Traffic by Policy](/d/cdot-storagegrid-fabricpool/ontap3a-storagegrid-fabricpool?orgId=1&viewPanel=39) |
 | StorageGrid: Overview | Traffic Classification | timeseries | [Top $TopResources Load Balancer Request Traffic by Policy](/d/storagegrid-overview/storagegrid3a-overview?orgId=1&viewPanel=46) |
 ///
 
