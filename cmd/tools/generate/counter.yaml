@@ -1504,7 +1504,7 @@ counters:
         ONTAPCounter: cpu_dblade_background_service_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_cpu_dblade_residence_time
@@ -1522,7 +1522,7 @@ counters:
         ONTAPCounter: cpu_dblade_residence_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_cpu_dblade_util_service_time
@@ -1540,7 +1540,7 @@ counters:
         ONTAPCounter: cpu_dblade_util_service_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_cpu_nblade_residence_time
@@ -1558,7 +1558,7 @@ counters:
         ONTAPCounter: cpu_nblade_residence_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_cpu_nblade_util_service_time
@@ -1576,7 +1576,7 @@ counters:
         ONTAPCounter: cpu_nblade_util_service_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_avscan_wait_time
@@ -1594,7 +1594,7 @@ counters:
         ONTAPCounter: delay_avscan_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_cloud_io_wait_time
@@ -1612,7 +1612,7 @@ counters:
         ONTAPCounter: delay_cloud_io_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_cluster_interconnect_wait_time
@@ -1630,7 +1630,7 @@ counters:
         ONTAPCounter: delay_cluster_interconnect_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_cop_num_wait
@@ -1664,7 +1664,7 @@ counters:
         ONTAPCounter: delay_cop_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: delay_cop_num_wait
 
   - Name: qos_queue_delay_disk_io_wait_time
@@ -1682,7 +1682,7 @@ counters:
         ONTAPCounter: delay_disk_io_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_flexcache_ral_wait_time
@@ -1700,7 +1700,7 @@ counters:
         ONTAPCounter: delay_flexcache_ral_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_flexcache_spinhi_wait_time
@@ -1718,7 +1718,7 @@ counters:
         ONTAPCounter: delay_flexcache_spinhi_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_network_wait_time
@@ -1736,7 +1736,7 @@ counters:
         ONTAPCounter: delay_network_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_nvlog_transfer_wait_time
@@ -1754,7 +1754,7 @@ counters:
         ONTAPCounter: delay_nvlog_transfer_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_qos_limit_wait_time
@@ -1772,7 +1772,7 @@ counters:
         ONTAPCounter: delay_qos_limit_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_qos_min_throughput_wait_time
@@ -1790,7 +1790,7 @@ counters:
         ONTAPCounter: delay_qos_min_throughput_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_sync_repl_wait_time
@@ -1808,7 +1808,7 @@ counters:
         ONTAPCounter: delay_sync_repl_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_wafl_response_wait_time
@@ -1826,7 +1826,7 @@ counters:
         ONTAPCounter: delay_wafl_response_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_wafl_susp_cp_wait_time
@@ -1844,7 +1844,7 @@ counters:
         ONTAPCounter: delay_wafl_susp_cp_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_delay_wafl_susp_other_wait_time
@@ -1862,7 +1862,7 @@ counters:
         ONTAPCounter: delay_wafl_susp_other_wait_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_disk_hdd_background_service_time
@@ -1880,7 +1880,7 @@ counters:
         ONTAPCounter: disk_hdd_background_service_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_disk_ssd_background_service_time
@@ -1898,7 +1898,7 @@ counters:
         ONTAPCounter: disk_ssd_background_service_time
         Template: conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml
         Unit: microsec
-        Type: average
+        Type: average,no-zero-values
         BaseCounter: iops_total
 
   - Name: qos_queue_iops_total

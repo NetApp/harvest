@@ -16150,7 +16150,7 @@ Only available in ONTAP 9.20.1 and later. The average CPU Dblade background serv
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `cpu_dblade_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> array<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_dblade_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_dblade_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 
 
@@ -16161,7 +16161,7 @@ Only available in ONTAP 9.20.1 and later. The average CPU Dblade residence time 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `cpu_dblade_residence_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_dblade_residence_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_dblade_residence_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_cpu_dblade_residence_time` metric is visualized in the following Grafana dashboards:
     
@@ -16181,7 +16181,7 @@ Only available in ONTAP 9.20.1 and later. The average CPU Dblade utilization ser
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `cpu_dblade_util_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_dblade_util_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_dblade_util_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 
 
@@ -16192,7 +16192,7 @@ Only available in ONTAP 9.20.1 and later. The average CPU Nblade residence time 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `cpu_nblade_residence_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_nblade_residence_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_nblade_residence_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_cpu_nblade_residence_time` metric is visualized in the following Grafana dashboards:
     
@@ -16212,7 +16212,7 @@ Only available in ONTAP 9.20.1 and later. The average CPU Nblade util service ti
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `cpu_nblade_util_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_nblade_util_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `cpu_nblade_util_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 
 
@@ -16223,7 +16223,7 @@ Only available in ONTAP 9.20.1 and later. The average op wait time per operation
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_avscan_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_avscan_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_avscan_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_avscan_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16243,7 +16243,7 @@ Only available in ONTAP 9.20.1 and later. The average time spent per operation d
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_cloud_io_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_cloud_io_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_cloud_io_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_cloud_io_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16263,7 +16263,7 @@ Only available in ONTAP 9.20.1 and later. The average Cluster interconnect wait 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_cluster_interconnect_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_cluster_interconnect_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_cluster_interconnect_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_cluster_interconnect_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16302,7 +16302,7 @@ Only available in ONTAP 9.20.1 and later. This captures the average delay in ops
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_cop_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> delay_cop_num_wait | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_cop_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> delay_cop_num_wait | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_cop_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> delay_cop_num_wait | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_cop_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16322,7 +16322,7 @@ Only available in ONTAP 9.20.1 and later. The average disk IO wait time per oper
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_disk_io_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_disk_io_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_disk_io_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_disk_io_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16342,7 +16342,7 @@ Only available in ONTAP 9.20.1 and later. The average time spent per operation i
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_flexcache_ral_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_flexcache_ral_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_flexcache_ral_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_flexcache_ral_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16362,7 +16362,7 @@ Only available in ONTAP 9.20.1 and later. The average time spent per operation i
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_flexcache_spinhi_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_flexcache_spinhi_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_flexcache_spinhi_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_flexcache_spinhi_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16382,7 +16382,7 @@ Only available in ONTAP 9.20.1 and later. The average Network wait time per oper
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_network_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_network_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_network_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_network_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16402,7 +16402,7 @@ Only available in ONTAP 9.20.1 and later. The average NVLog transfer wait time p
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_nvlog_transfer_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_nvlog_transfer_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_nvlog_transfer_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_nvlog_transfer_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16422,7 +16422,7 @@ Only available in ONTAP 9.20.1 and later. The average QoS Limit wait time per op
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_qos_limit_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_qos_limit_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_qos_limit_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_qos_limit_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16442,7 +16442,7 @@ Only available in ONTAP 9.20.1 and later. The average QoS wait time per operatio
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_qos_min_throughput_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_qos_min_throughput_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_qos_min_throughput_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_qos_min_throughput_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16462,7 +16462,7 @@ Only available in ONTAP 9.20.1 and later. The average time spent per operation i
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_sync_repl_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_sync_repl_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_sync_repl_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_sync_repl_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16482,7 +16482,7 @@ Only available in ONTAP 9.20.1 and later. The average time spent per operation i
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_wafl_response_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_wafl_response_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_wafl_response_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_wafl_response_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16502,7 +16502,7 @@ Only available in ONTAP 9.20.1 and later. The average WAFL suspended cp wait tim
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_wafl_susp_cp_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_wafl_susp_cp_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_wafl_susp_cp_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_wafl_susp_cp_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16522,7 +16522,7 @@ Only available in ONTAP 9.20.1 and later. The average WAFL suspended other wait 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `delay_wafl_susp_other_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_wafl_susp_other_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `delay_wafl_susp_other_wait_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 The `qos_queue_delay_wafl_susp_other_wait_time` metric is visualized in the following Grafana dashboards:
     
@@ -16542,7 +16542,7 @@ Only available in ONTAP 9.20.1 and later. The average Disk HDD background servic
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `disk_hdd_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> array<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `disk_hdd_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `disk_hdd_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 
 
@@ -16553,7 +16553,7 @@ Only available in ONTAP 9.20.1 and later. The average disk SSD background servic
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
 | StatPerf | `workload_queue_combined` | `disk_ssd_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> array<br><span class="key">Base:</span> iops_total | conf/statperf/9.20.1/workload_queue_combined.yaml |
-| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `disk_ssd_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
+| ZapiPerf | `perf-object-get-instances workload_queue_combined` | `disk_ssd_background_service_time`<br><span class="key">Unit:</span> microsec<br><span class="key">Type:</span> average,no-zero-values<br><span class="key">Base:</span> iops_total | conf/zapiperf/cdot/9.20.1/workload_queue_combined.yaml |
 
 
 
