@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"github.com/Netapp/harvest-automation/test/errs"
 	"github.com/Netapp/harvest-automation/test/request"
-	"github.com/carlmjohnson/requests"
+	"github.com/gophertools/requests/v2"
 	"github.com/netapp/harvest/v2/cmd/tools/grafana"
 	"github.com/netapp/harvest/v2/pkg/conf"
 	"github.com/netapp/harvest/v2/pkg/slogx"

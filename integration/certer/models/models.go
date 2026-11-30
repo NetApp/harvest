@@ -55,7 +55,7 @@ type NewCA struct {
 	IntermediateCertificates []string `json:"intermediate_certificates,omitempty"`
 	ExpiryTime               string   `json:"expiry_time,omitempty"`
 	CommonName               string   `json:"common_name,omitempty"`
-	KeySize                  int      `json:"key_size,omitempty"`
+	KeySize                  int      `json:"key_size,omitzero"`
 	HashFunction             string   `json:"hash_function,omitempty"`
 	Name                     string   `json:"name,omitempty"`
 	PublicCertificate        string   `json:"public_certificate,omitempty"`
@@ -145,7 +145,7 @@ type Role struct {
 
 type PatchUser struct {
 	Password     string `json:"password,omitempty"`
-	Locked       bool   `json:"locked,omitempty"`
+	Locked       bool   `json:"locked,omitzero"`
 	Comment      string `json:"comment,omitempty"`
 	Applications []Apps `json:"applications,omitempty"`
 	Role         Role   `json:"role"`

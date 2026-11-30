@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"github.com/Netapp/harvest-automation/certer/models"
 	"github.com/Netapp/harvest-automation/test/cmds"
-	"github.com/carlmjohnson/requests"
+	"github.com/gophertools/requests/v2"
 	"github.com/netapp/harvest/v2/pkg/slogx"
 	"log/slog"
 	"net/http"
@@ -339,7 +339,7 @@ func newRequest() *requests.Builder {
 		AddValidator(func(response *http.Response) error {
 			if response.StatusCode >= 400 {
 				var ontapErr models.OntapError
-				err := requests.ToJSON(&ontapErr)(response)
+				err := requests.ToDeserializer(requests.JSONDeserializer, &ontapErr)(response)
 				if err != nil {
 					return err
 				}
