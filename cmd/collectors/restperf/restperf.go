@@ -508,18 +508,23 @@ func parseMetricResponse(instanceData gjson.Result, metric string) *metricRespon
 			subLabelSlice := strings.Split(subLabelsS, ",")
 			ls := subLabels.Array()
 			vs := subValues.Array()
+			// The # queries skip sub-counters that lack the key, so unequal lengths mean the pairs are unknown.
+			if len(ls) != len(vs) {
+				return &metricResponse{}
+			}
 			var vLen int
 			for i, v := range vs {
 				label := ls[i].String()
-				// Keep this clone: strings.Join returns a lone element as-is, so a value can be stored unchanged.
+				// gjson builds # query results into a new string, so this clone is defensive: strings.Join
+				// returns a lone element as-is, which would matter if this loop read sub-counters directly.
 				m := template.ArrayMetricToString(v.ClonedString())
 				ms := strings.Split(m, ",")
+				if vLen+len(ms) > len(subLabelSlice) {
+					return &metricResponse{}
+				}
 				for range ms {
 					finalLabels = append(finalLabels, label+arrayKeyToken+subLabelSlice[vLen])
 					vLen++
-				}
-				if vLen > len(subLabelSlice) {
-					break
 				}
 				finalValues = append(finalValues, ms...)
 			}
