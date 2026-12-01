@@ -144,7 +144,8 @@ func (c *Client) Fetch(request string, result *[]gjson.Result) error {
 		return fmt.Errorf("error making request %w", err)
 	}
 
-	output := gjson.ParseBytes(fetched)
+	// fetched is a fresh slice per request and is never modified, see ParseBytesNoCopy
+	output := gjson.ParseBytesNoCopy(fetched)
 	data = output.Get("data")
 	for _, r := range data.Array() {
 		*result = append(*result, r.Array()...)
@@ -173,7 +174,8 @@ func (c *Client) GetMetricQuery(metric string, result *[]gjson.Result) error {
 	if err != nil {
 		return err
 	}
-	output := gjson.ParseBytes(fetched)
+	// fetched is a fresh slice per request and is never modified, see ParseBytesNoCopy
+	output := gjson.ParseBytesNoCopy(fetched)
 	data := output.Get("data")
 	for _, r := range data.Array() {
 		*result = append(*result, r.Array()...)

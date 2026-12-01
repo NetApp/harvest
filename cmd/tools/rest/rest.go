@@ -437,7 +437,8 @@ func FetchRestPerfDataStream(client *Client, metadata *collector.Metadata, href 
 		}
 
 		// extract returned records since paginated records need to be merged into a single list
-		output := gjson.ParseBytes(response)
+		// response is a fresh slice per request and is never modified, see ParseBytesNoCopy
+		output := gjson.ParseBytesNoCopy(response)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
 		next := output.Get("_links.next.href")
@@ -496,7 +497,8 @@ func FetchAllStream(client *Client, metadata *collector.Metadata, href string, p
 			return fmt.Errorf("error making request %w", err)
 		}
 
-		output := gjson.ParseBytes(response)
+		// response is a fresh slice per request and is never modified, see ParseBytesNoCopy
+		output := gjson.ParseBytesNoCopy(response)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
 		next := output.Get("_links.next.href")
@@ -553,7 +555,8 @@ func fetchAll(client *Client, metadata *collector.Metadata, href string, records
 			return fmt.Errorf("error making request %w", err)
 		}
 
-		output := gjson.ParseBytes(response)
+		// response is a fresh slice per request and is never modified, see ParseBytesNoCopy
+		output := gjson.ParseBytesNoCopy(response)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
 		next := output.Get("_links.next.href")

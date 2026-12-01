@@ -259,7 +259,7 @@ func (e *ESeries) PollData() (map[string]*matrix.Matrix, error) {
 	// Extract nested array if ResponseArrayPath is specified (for hardware-inventory responses)
 	var dataArray []gjson.Result
 	if e.Prop.ResponseArrayPath != "" {
-		arrayResult := gjson.ParseBytes([]byte(results[0].Raw)).Get(e.Prop.ResponseArrayPath)
+		arrayResult := results[0].Get(e.Prop.ResponseArrayPath)
 		if !arrayResult.Exists() {
 			e.Logger.Warn("Response array path not found", slog.String("path", e.Prop.ResponseArrayPath))
 			return nil, errs.New(errs.ErrNoInstance, "no instances found")

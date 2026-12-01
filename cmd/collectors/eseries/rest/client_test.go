@@ -6,10 +6,58 @@ package rest
 
 import (
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/netapp/harvest/v2/assert"
+	"github.com/netapp/harvest/v2/pkg/auth"
 	"github.com/netapp/harvest/v2/pkg/collector"
+	"github.com/netapp/harvest/v2/pkg/conf"
 )
+
+// gjson.ParseBytesNoCopy does not copy, so parsed values point into the response bytes.
+// That is only safe while every response is a fresh slice that nothing else writes to.
+// This test fails if the client ever pools or reuses response buffers, for example through a sync.Pool.
+func TestGetRaw_ReturnsFreshSlicePerRequest(t *testing.T) {
+	const body = `[{"label":"vol1"}]`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	client := &Client{
+		client:  srv.Client(),
+		Logger:  slog.Default(),
+		baseURL: srv.URL + "/",
+		auth: auth.NewCredentials(&conf.Poller{
+			Name:     "test",
+			Addr:     "127.0.0.1",
+			Username: "admin",
+			Password: "secret",
+		}, slog.Default()),
+		Metadata: &collector.Metadata{},
+	}
+
+	_, a, err := client.GetRaw("devmgr/v2/storage-systems/1/volumes")
+	assert.Nil(t, err)
+	results, err := parseResults(a, srv.URL)
+	assert.Nil(t, err)
+	label := results[0].Get("label").String()
+
+	_, b, err := client.GetRaw("devmgr/v2/storage-systems/1/volumes")
+	assert.Nil(t, err)
+
+	// Overwrite the second response. If both responses shared memory, label would change.
+	for i := range b {
+		b[i] = 'x'
+	}
+
+	assert.Equal(t, label, "vol1")
+	assert.Equal(t, string(a), body)
+}
 
 func TestClient_normalizeBundleVersion(t *testing.T) {
 	client := &Client{
