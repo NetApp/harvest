@@ -345,9 +345,11 @@ func (r *RestPerf) pollCounter(records []gjson.Result, apiD time.Duration) (map[
 	return nil, nil
 }
 
+// parseProps returns gjson.Results that reference instanceData's backing buffer.
+// Callers must use ClonedString() before storing any value beyond the current poll.
 func parseProps(instanceData gjson.Result) map[string]gjson.Result {
 	var props = map[string]gjson.Result{
-		"id": gjson.Get(instanceData.ClonedString(), "id"),
+		"id": instanceData.Get("id"),
 	}
 
 	instanceData.ForEach(func(key, v gjson.Result) bool {
@@ -372,8 +374,7 @@ func parseProperties(instanceData gjson.Result, property string) gjson.Result {
 	)
 
 	if property == "id" {
-		value := gjson.Get(instanceData.ClonedString(), "id")
-		return value
+		return instanceData.Get("id")
 	}
 
 	instanceData.ForEach(func(key, v gjson.Result) bool {
@@ -471,20 +472,20 @@ func parseMetricResponses(instanceData gjson.Result, metric map[string]*rest2.Me
 	return mapMetricResponses
 }
 
+// parseMetricResponse reads from instanceData's backing buffer without copying it.
+// Every string stored in the returned metricResponse must be cloned or newly built.
 func parseMetricResponse(instanceData gjson.Result, metric string) *metricResponse {
-	instanceDataS := instanceData.ClonedString()
-	t := gjson.Get(instanceDataS, "counters.#.name")
+	t := instanceData.Get("counters.#.name")
 	for _, name := range t.Array() {
-		if name.ClonedString() != metric {
+		if name.String() != metric {
 			continue
 		}
 		metricPath := "counters.#(name=" + metric + ")"
-		many := gjson.Parse(instanceDataS)
-		value := many.Get(metricPath + ".value")
-		values := many.Get(metricPath + ".values")
-		labels := many.Get(metricPath + ".labels")
-		subLabels := many.Get(metricPath + ".counters.#.label")
-		subValues := many.Get(metricPath + ".counters.#.values")
+		value := instanceData.Get(metricPath + ".value")
+		values := instanceData.Get(metricPath + ".values")
+		labels := instanceData.Get(metricPath + ".labels")
+		subLabels := instanceData.Get(metricPath + ".counters.#.label")
+		subValues := instanceData.Get(metricPath + ".counters.#.values")
 		if value.ClonedString() != "" {
 			return &metricResponse{value: value.ClonedString(), label: ""}
 		}
