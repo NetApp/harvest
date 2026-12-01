@@ -84,7 +84,10 @@ func TestMain(m *testing.M) {
 	fullPollData[0].Timestamp = now.UnixNano()
 	mat := benchPerf.Matrix[benchPerf.Object]
 	_, _ = benchPerf.pollInstance(mat, perfToJSON(propertiesData), 0)
-	_, _, _ = benchPerf.processPerfRecords(fullPollData, mat, mat, set.New())
+	if count, _, _ := benchPerf.processPerfRecords(fullPollData, mat, mat, set.New()); count == 0 {
+		fmt.Fprintln(os.Stderr, "TestMain: processPerfRecords processed no metrics")
+		os.Exit(1)
+	}
 	_, _ = benchPerf.cookCounters(mat, mat)
 
 	os.Exit(m.Run())
@@ -98,12 +101,16 @@ func BenchmarkRestPerf_PollData(b *testing.B) {
 	for b.Loop() {
 		now = now.Add(time.Minute * 15)
 		fullPollData[0].Timestamp = now.UnixNano()
-		mat := matrix.New("Volume", "Volume", "Volume")
+		// Start from the collector's metric template so the timestamp metric that
+		// processPerfRecords requires is registered, without carrying data or instances over.
+		mat := benchPerf.Matrix[benchPerf.Object].CloneMetricTemplate()
 		mi, _ := benchPerf.pollInstance(mat, perfToJSON(propertiesData), 0)
 		for _, mm := range mi {
 			ms = append(ms, mm)
 		}
-		_, _, _ = benchPerf.processPerfRecords(fullPollData, mat, mat, set.New())
+		if count, _, _ := benchPerf.processPerfRecords(fullPollData, mat, mat, set.New()); count == 0 {
+			b.Fatal("processPerfRecords processed no metrics")
+		}
 		m, err := benchPerf.cookCounters(mat, mat)
 		if err != nil {
 			b.Errorf("error: %v", err)

@@ -486,10 +486,11 @@ func parseMetricResponse(instanceData gjson.Result, metric string) *metricRespon
 		labels := instanceData.Get(metricPath + ".labels")
 		subLabels := instanceData.Get(metricPath + ".counters.#.label")
 		subValues := instanceData.Get(metricPath + ".counters.#.values")
-		if value.ClonedString() != "" {
+		if value.String() != "" {
 			return &metricResponse{value: value.ClonedString(), label: ""}
 		}
-		if values.ClonedString() != "" {
+		// ArrayMetricToString may return a substring of its input, so the inputs stay cloned.
+		if values.String() != "" {
 			return &metricResponse{
 				value:   template.ArrayMetricToString(values.ClonedString()),
 				label:   template.ArrayMetricToString(labels.ClonedString()),
@@ -498,17 +499,19 @@ func parseMetricResponse(instanceData gjson.Result, metric string) *metricRespon
 		}
 
 		// check for sub metrics
-		if subLabels.ClonedString() != "" {
+		if subLabels.String() != "" {
 			var finalLabels []string
 			var finalValues []string
-			subLabelsS := labels.ClonedString()
+			// subLabelSlice and label are only concatenated into new strings, so no clone is needed.
+			subLabelsS := labels.String()
 			subLabelsS = template.ArrayMetricToString(subLabelsS)
 			subLabelSlice := strings.Split(subLabelsS, ",")
 			ls := subLabels.Array()
 			vs := subValues.Array()
 			var vLen int
 			for i, v := range vs {
-				label := ls[i].ClonedString()
+				label := ls[i].String()
+				// Keep this clone: strings.Join returns a lone element as-is, so a value can be stored unchanged.
 				m := template.ArrayMetricToString(v.ClonedString())
 				ms := strings.Split(m, ",")
 				for range ms {
@@ -1417,7 +1420,8 @@ func (r *RestPerf) getParentOpsCounters(data *matrix.Matrix) error {
 					"set metric",
 					slogx.Err(err),
 					slog.String("metric", counterName),
-					slog.String("value", value.ClonedString()),
+					slog.String("instance", instanceKey),
+					slog.String("value", f.value),
 				)
 			}
 		}
