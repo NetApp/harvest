@@ -503,36 +503,3 @@ func TestWorkloadQueueLatencyThreshold(t *testing.T) {
 		t.Errorf("iops_total got=%v want=about 10", got)
 	}
 }
-
-func TestClassifyInstanceError(t *testing.T) {
-	const instanceList = "perf-object-instance-list-info-iter"
-	rejected := func(errNum, reason string) error {
-		return errs.New(errs.ErrAPIRequestRejected, reason, errs.WithErrorNum(errNum))
-	}
-
-	tests := []struct {
-		name         string
-		err          error
-		request      string
-		filter       string
-		wantNotAvail bool
-	}{
-		{name: "fcvi counter collection disabled", err: rejected(errs.ZAPIInternalError, "Counter collection is disabled"), request: instanceList, wantNotAvail: true},
-		{name: "fcp_port instance name does not exist", err: rejected(errs.ZAPIInternalError, "Instance name does not exist"), request: instanceList, wantNotAvail: true},
-		{name: "filter set", err: rejected(errs.ZAPIInternalError, "Counter collection is disabled"), request: instanceList, filter: "node_name=n1"},
-		{name: "workload request", err: rejected(errs.ZAPIInternalError, "Instance name does not exist"), request: "qos-workload-get-iter"},
-		{name: "other reason", err: rejected(errs.ZAPIInternalError, "Instance name was not set for given object."), request: instanceList},
-		{name: "other errno", err: rejected(errs.ErrNumZAPISuspended, "Counter collection is disabled"), request: instanceList},
-		{name: "not a rejection", err: errs.New(errs.ErrConnection, "Counter collection is disabled"), request: instanceList},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := classifyInstanceError(tt.err, tt.request, tt.filter)
-			if tt.wantNotAvail {
-				assert.ErrorIs(t, got, errs.ErrObjectNotAvailable)
-				return
-			}
-			assert.Equal(t, got, tt.err)
-		})
-	}
-}

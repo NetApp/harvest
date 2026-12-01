@@ -97,19 +97,44 @@ func TestClientTimeout(t *testing.T) {
 }
 
 func TestStatusError(t *testing.T) {
+	const (
+		disabled = "Counter collection is disabled"
+		noInst   = "Instance name does not exist"
+		notFound = `Object "nfsv4_2" was not found.`
+
+		instanceList = "perf-object-instance-list-info-iter"
+		getInstances = "perf-object-get-instances"
+		counterList  = "perf-object-counter-list-info"
+	)
 	tests := []struct {
-		name   string
-		errNum string
-		want   error
+		name    string
+		reason  string
+		errNum  string
+		request string
+		want    error
 	}{
-		{name: "permission denied", errNum: errs.ZAPIPermissionDenied, want: errs.ErrPermissionDenied},
-		{name: "no instances", errNum: errs.ZAPINoInstances, want: errs.ErrNoInstance},
-		{name: "internal error", errNum: errs.ZAPIInternalError, want: errs.ErrAPIRequestRejected},
-		{name: "suspended", errNum: errs.ErrNumZAPISuspended, want: errs.ErrAPIRequestRejected},
+		{name: "permission denied", reason: "Insufficient privileges", errNum: errs.ZAPIPermissionDenied, request: instanceList, want: errs.ErrPermissionDenied},
+		{name: "no instances", reason: "For nfsv3 object, no instances were found to match the given query.", errNum: errs.ZAPINoInstances, request: getInstances, want: errs.ErrNoInstance},
+
+		// Object not used or not present on this cluster
+		{name: "fcvi counter collection disabled", reason: disabled, errNum: errs.ZAPIInternalError, request: instanceList, want: errs.ErrObjectNotAvailable},
+		{name: "counter collection disabled at data", reason: disabled, errNum: errs.ZAPIInternalError, request: getInstances, want: errs.ErrObjectNotAvailable},
+		{name: "fcp_port instance name does not exist", reason: noInst, errNum: errs.ZAPIInternalError, request: instanceList, want: errs.ErrObjectNotAvailable},
+		{name: "nfsv4_2 object not found", reason: notFound, errNum: errs.ZAPIInternalError, request: counterList, want: errs.ErrObjectNotAvailable},
+		{name: "object not found at data", reason: notFound, errNum: errs.ZAPIInternalError, request: getInstances, want: errs.ErrObjectNotAvailable},
+		{name: "workload_queue_combined object not found", reason: `Object "workload_queue_combined" was not found.`, errNum: errs.ZAPIInternalError, request: counterList, want: errs.ErrObjectNotAvailable},
+
+		// Everything else is a rejection
+		{name: "instance name does not exist at data", reason: noInst, errNum: errs.ZAPIInternalError, request: getInstances, want: errs.ErrAPIRequestRejected},
+		{name: "instance name does not exist for workloads", reason: noInst, errNum: errs.ZAPIInternalError, request: "qos-workload-get-iter", want: errs.ErrAPIRequestRejected},
+		{name: "system busy", reason: `System busy: 7 requests on table "x" have been pending for 1 second`, errNum: errs.ZAPIInternalError, request: instanceList, want: errs.ErrAPIRequestRejected},
+		{name: "instance name not set", reason: "Instance name was not set for given object.", errNum: errs.ZAPIInternalError, request: instanceList, want: errs.ErrAPIRequestRejected},
+		{name: "known reason with other errno", reason: disabled, errNum: errs.ErrNumZAPISuspended, request: instanceList, want: errs.ErrAPIRequestRejected},
+		{name: "not found with other errno", reason: notFound, errNum: "13005", request: counterList, want: errs.ErrAPIRequestRejected},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := statusError("reason", tt.errNum)
+			err := statusError(tt.reason, tt.errNum, tt.request)
 			assert.ErrorIs(t, err, tt.want)
 
 			var herr errs.HarvestError

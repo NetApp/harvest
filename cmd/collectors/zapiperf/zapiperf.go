@@ -26,7 +26,6 @@ package zapiperf
 
 import (
 	"context"
-	"errors"
 	"github.com/netapp/harvest/v2/cmd/collectors"
 	"github.com/netapp/harvest/v2/cmd/collectors/zapiperf/plugins/disk"
 	"github.com/netapp/harvest/v2/cmd/collectors/zapiperf/plugins/externalserviceoperation"
@@ -1647,26 +1646,17 @@ func (z *ZapiPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 		responseData, batchErr := z.Client.InvokeBatchRequest(request, batchTag, z.testFilePath, headers)
 
 		if batchErr != nil {
+			// Logged by handlePollError.
+			z.Logger.Debug(
+				"InvokeBatchRequest failed",
+				slogx.Err(batchErr),
+				slog.String("request", request.GetNameS()),
+				slog.String("batchTag", batchTag),
+			)
+			apiD += time.Since(apiT)
 			// Propagate the request error instead of reporting ErrNoInstance, so the framework can
 			// classify it. ErrConnection gets a 4s retry instead of a 10m standby.
-			fetchErr = classifyInstanceError(batchErr, request.GetNameS(), z.filter)
-			// Expected standby cases are logged by handlePollError, so keep this at debug to avoid a duplicate line.
-			if errors.Is(fetchErr, errs.ErrObjectNotAvailable) || errors.Is(fetchErr, errs.ErrNoInstance) {
-				z.Logger.Debug(
-					"InvokeBatchRequest standby",
-					slogx.Err(fetchErr),
-					slog.String("request", request.GetNameS()),
-					slog.String("batchTag", batchTag),
-				)
-			} else {
-				z.Logger.Error(
-					"InvokeBatchRequest failed",
-					slogx.Err(fetchErr),
-					slog.String("request", request.GetNameS()),
-					slog.String("batchTag", batchTag),
-				)
-			}
-			apiD += time.Since(apiT)
+			fetchErr = batchErr
 			break
 		}
 
@@ -1783,20 +1773,6 @@ func (z *ZapiPerf) buildKeyValue(i *node.Node, keys []string) string {
 		}
 	}
 	return strings.Join(values, keyToken)
-}
-
-// classifyInstanceError returns ErrObjectNotAvailable for objects the cluster does not use, e.g., fcvi or fcp_port.
-// Filtered requests are excluded because the filter may cause the rejection.
-func classifyInstanceError(err error, requestName, filter string) error {
-	var herr errs.HarvestError
-	if !errors.Is(err, errs.ErrAPIRequestRejected) || !errors.As(err, &herr) ||
-		requestName != "perf-object-instance-list-info-iter" || filter != "" || herr.ErrNum != errs.ZAPIInternalError {
-		return err
-	}
-	if strings.HasPrefix(herr.Message, "Counter collection is disabled") || strings.HasPrefix(herr.Message, "Instance name does not exist") {
-		return errs.New(errs.ErrObjectNotAvailable, herr.Message, errs.WithErrorNum(herr.ErrNum))
-	}
-	return err
 }
 
 // Interface guards

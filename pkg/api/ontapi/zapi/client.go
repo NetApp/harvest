@@ -39,6 +39,9 @@ type Client struct {
 	auth       *auth.Credentials
 	Metadata   *collector.Metadata
 	remote     conf.Remote
+
+	// name of the ZAPI in the current request, used to classify errors
+	requestName string
 }
 
 type Response struct {
@@ -238,6 +241,7 @@ func (c *Client) buildRequest(query *node.Node, forceCluster bool) error {
 		request.NewAttrS("vfiler", c.vfiler)
 	}
 	request.AddChild(query)
+	c.requestName = query.GetNameS()
 
 	if data, err = tree.DumpXML(request); err != nil {
 		return err
@@ -550,23 +554,40 @@ func (c *Client) invoke(withTimers bool, headers ...map[string]string) (*node.No
 			reason = "no reason"
 		}
 		errNum, _ = result.GetAttrValueS("errno")
-		return result, responseT, parseT, statusError(reason, errNum)
+		return result, responseT, parseT, statusError(reason, errNum, c.requestName)
 	}
 
 	return result, responseT, parseT, nil
 }
 
 // statusError maps a failed ZAPI response to a Harvest error.
-func statusError(reason, errNum string) error {
-	switch errNum {
-	case errs.ZAPIPermissionDenied:
+func statusError(reason, errNum, requestName string) error {
+	switch {
+	case errNum == errs.ZAPIPermissionDenied:
 		return errs.New(errs.ErrPermissionDenied, reason, errs.WithErrorNum(errNum))
-	case errs.ZAPINoInstances:
+	case errNum == errs.ZAPINoInstances:
 		// e.g., "For nfsv3 object, no instances were found to match the given query."
 		return errs.New(errs.ErrNoInstance, reason, errs.WithErrorNum(errNum))
+	case errNum == errs.ZAPIInternalError && objectNotAvailable(reason, requestName):
+		return errs.New(errs.ErrObjectNotAvailable, reason, errs.WithErrorNum(errNum))
 	default:
 		return errs.New(errs.ErrAPIRequestRejected, reason, errs.WithErrorNum(errNum))
 	}
+}
+
+// objectNotAvailable reports whether ONTAP rejected the request because the object is not used or
+// not present on this cluster. ONTAP sends these with the catch-all errno 13001, so match on the reason.
+// A typo in a custom template's object name also returns "was not found" and gets the same standby.
+func objectNotAvailable(reason, requestName string) bool {
+	// These describe the whole object, so they're safe for any request.
+	if strings.HasPrefix(reason, "Counter collection is disabled") || // fcvi
+		(strings.HasPrefix(reason, `Object "`) && strings.HasSuffix(reason, "was not found.")) { // nfsv4_2, workload_queue_combined
+		return true
+	}
+	// Only means "object not used" when listing instances. From perf-object-get-instances it can mean
+	// one cached instance was deleted, and standing by there would stop the instance refresh.
+	return requestName == "perf-object-instance-list-info-iter" &&
+		strings.HasPrefix(reason, "Instance name does not exist") // fcp_port
 }
 
 func (c *Client) TraceLogSet(collectorName string, config *node.Node) {
