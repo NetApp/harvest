@@ -1,6 +1,7 @@
 package restperf
 
 import (
+	"errors"
 	"fmt"
 	"github.com/google/go-cmp/cmp"
 	"github.com/netapp/harvest/v2/assert"
@@ -10,6 +11,7 @@ import (
 	"github.com/netapp/harvest/v2/cmd/poller/options"
 	"github.com/netapp/harvest/v2/cmd/tools/rest"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/pkg/set"
 	"github.com/netapp/harvest/v2/pkg/tree"
@@ -493,4 +495,18 @@ func processAndCookCounters(r *RestPerf, pollData []rest.PerfRecord, prevMat *ma
 	metricCount, _, _ := r.processPerfRecords(pollData, curMat, prevMat, set.New())
 	got, err := r.cookCounters(curMat, prevMat)
 	return got, metricCount, err
+}
+
+func TestHandleErrorTableMissingIsNotAvailable(t *testing.T) {
+	for _, code := range []errs.OntapRestCode{errs.TableNotFound, errs.APINotFound} {
+		t.Run(code.Name, func(t *testing.T) {
+			restErr := errs.NewRest().StatusCode(404).Message(code.Name).Code(code.Code).API("api/cluster/counter/tables/fcvi").Build()
+			r := &RestPerf{}
+
+			_, err := r.handleError(restErr, "api/cluster/counter/tables/fcvi")
+
+			assert.ErrorIs(t, err, errs.ErrObjectNotAvailable)
+			assert.False(t, errors.Is(err, errs.ErrAPIRequestRejected))
+		})
+	}
 }

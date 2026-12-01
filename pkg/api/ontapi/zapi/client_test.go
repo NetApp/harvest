@@ -1,9 +1,11 @@
 package zapi
 
 import (
+	"errors"
 	"github.com/netapp/harvest/v2/assert"
 	"github.com/netapp/harvest/v2/pkg/auth"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
 	"log/slog"
 	"testing"
@@ -90,6 +92,29 @@ func TestClientTimeout(t *testing.T) {
 				assert.Equal(t, tt.display, clientTimeout.String())
 			}
 			assert.Equal(t, clientTimeout, tt.want)
+		})
+	}
+}
+
+func TestStatusError(t *testing.T) {
+	tests := []struct {
+		name   string
+		errNum string
+		want   error
+	}{
+		{name: "permission denied", errNum: errs.ZAPIPermissionDenied, want: errs.ErrPermissionDenied},
+		{name: "no instances", errNum: errs.ZAPINoInstances, want: errs.ErrNoInstance},
+		{name: "internal error", errNum: errs.ZAPIInternalError, want: errs.ErrAPIRequestRejected},
+		{name: "suspended", errNum: errs.ErrNumZAPISuspended, want: errs.ErrAPIRequestRejected},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := statusError("reason", tt.errNum)
+			assert.ErrorIs(t, err, tt.want)
+
+			var herr errs.HarvestError
+			assert.True(t, errors.As(err, &herr))
+			assert.Equal(t, herr.ErrNum, tt.errNum)
 		})
 	}
 }

@@ -443,10 +443,11 @@ counters:
   - Name: metadata_component_status
     Description: status of the collector - 0 means running, 1 means standby,
       2 means failed. Standby means Harvest paused the collector and will retry
-      later, and no action is needed, e.g., no instances, API request rejected,
-      or MetroCluster not configured. Failed means action is needed, e.g., auth
-      failed or permission denied, or the poll failed with an unexpected error.
-      The reason label explains the status.
+      later, and usually no action is needed, e.g., no instances, object not
+      available on cluster, or MetroCluster not configured. Failed means action is needed,
+      e.g., auth failed or permission denied, or the poll failed with an
+      unexpected error, such as API request rejected. The reason label explains
+      the status.
     APIs:
       - API: REST
         Endpoint: NA

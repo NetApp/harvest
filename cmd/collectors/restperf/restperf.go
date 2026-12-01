@@ -1653,11 +1653,11 @@ func (r *RestPerf) updateQosLabels(qos gjson.Result, instance *matrix.Instance) 
 
 func (r *RestPerf) handleError(err error, href string) (map[string]*matrix.Matrix, error) {
 	if errs.IsRestErr(err, errs.TableNotFound) || errs.IsRestErr(err, errs.APINotFound) {
-		// the table or API does not exist. return ErrAPIRequestRejected so the task goes to stand-by
+		// the table or API does not exist on this cluster, stand by
 		return nil, fmt.Errorf(
 			"polling href=[%s] err: %w",
 			collectors.TruncateURL(href),
-			errs.New(errs.ErrAPIRequestRejected, err.Error()),
+			errs.New(errs.ErrObjectNotAvailable, err.Error()),
 		)
 	}
 	return nil, fmt.Errorf("failed to fetch data. href=[%s] err: %w", collectors.TruncateURL(href), err)

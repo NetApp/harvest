@@ -62,13 +62,14 @@ metadata_component_status{name="Zapi", reason="no instances",target="SnapMirror"
 The `metadata_component_status` value and the `reason` label together tell you what the collector is doing:
 
 - `0` (running): the last poll succeeded.
-- `1` (standby): Harvest paused the collector and will retry later. No action is needed. Examples:
+- `1` (standby): Harvest paused the collector and will retry later. Usually no action is needed. Examples:
   - `reason="no instances"`: the object exists, but there are no instances to collect.
-  - `reason="API request rejected"`: ONTAP rejected the request, for example for an object this cluster doesn't have.
+  - `reason="object not available on cluster"`: the object is not used or not available on this cluster, for example FCVI without MetroCluster FC, or a counter table this ONTAP version doesn't have.
   - `reason="MetroCluster is not configured in cluster"`: MetroCluster is not set up on this cluster.
 - `2` (failed): action is needed, or the poll failed for an unexpected reason. Examples:
   - `reason="auth failed"`: the credentials for this poller were rejected.
   - `reason="Permission denied"`: the ONTAP role for this poller doesn't have the required privilege.
+  - `reason="API request rejected"`: ONTAP rejected the request for a reason Harvest doesn't recognize. Check the poller log for ONTAP's message.
 
 The log files for the poller show a similar story. The poller starts with 22 collectors, but drops to 19 after three of the collectors go to standby because there are no instances to collect. 
 

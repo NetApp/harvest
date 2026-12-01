@@ -550,15 +550,23 @@ func (c *Client) invoke(withTimers bool, headers ...map[string]string) (*node.No
 			reason = "no reason"
 		}
 		errNum, _ = result.GetAttrValueS("errno")
-		if errNum == errs.ZAPIPermissionDenied {
-			err = errs.New(errs.ErrPermissionDenied, reason, errs.WithErrorNum(errNum))
-		} else {
-			err = errs.New(errs.ErrAPIRequestRejected, reason, errs.WithErrorNum(errNum))
-		}
-		return result, responseT, parseT, err
+		return result, responseT, parseT, statusError(reason, errNum)
 	}
 
 	return result, responseT, parseT, nil
+}
+
+// statusError maps a failed ZAPI response to a Harvest error.
+func statusError(reason, errNum string) error {
+	switch errNum {
+	case errs.ZAPIPermissionDenied:
+		return errs.New(errs.ErrPermissionDenied, reason, errs.WithErrorNum(errNum))
+	case errs.ZAPINoInstances:
+		// e.g., "For nfsv3 object, no instances were found to match the given query."
+		return errs.New(errs.ErrNoInstance, reason, errs.WithErrorNum(errNum))
+	default:
+		return errs.New(errs.ErrAPIRequestRejected, reason, errs.WithErrorNum(errNum))
+	}
 }
 
 func (c *Client) TraceLogSet(collectorName string, config *node.Node) {

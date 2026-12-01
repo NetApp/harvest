@@ -710,7 +710,7 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 		)
 
 	// Missing ONTAP role or privilege. The user must fix the role, so report failed.
-	// Must stay above ErrAPIRequestRejected so a permission error is never treated as a benign rejection.
+	// Must stay above the standby cases below.
 	case errors.Is(err, errs.ErrPermissionDenied):
 		standbyDelay := standByOnPermissionDenied(c.Schedule, task)
 		c.SetStatus(2, errs.ErrPermissionDenied.Error())
@@ -721,18 +721,14 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 			slog.Int("retryDelaySecs", int(standbyDelay.Seconds())),
 		)
 
-	// ONTAP rejected the request, e.g., an object this cluster does not have, such as fcvi without
-	// MetroCluster FC. There is nothing for the user to fix, so stand by and back off.
-	case errors.Is(err, errs.ErrAPIRequestRejected):
-		c.Schedule.SetStandByModeMax(task, 1*time.Hour)
-		c.SetStatus(1, errs.ErrAPIRequestRejected.Error())
-		c.Logger.Info(
-			"API request rejected, entering standby",
-			slogx.Err(err),
-			slog.String("task", task.Name),
-		)
+	// Object not used on this cluster, e.g., fcvi without MetroCluster FC. Nothing to fix, so stand by.
+	// Not Max, so a 24h counter task still retries hourly.
+	case errors.Is(err, errs.ErrObjectNotAvailable):
+		c.Schedule.SetStandByMode(task, 1*time.Hour)
+		c.SetStatus(1, errs.ErrObjectNotAvailable.Error())
+		c.Logger.Info("object not available on cluster, entering standby", slogx.Err(err), slog.String("task", task.Name))
 
-	// Unknown error: report failed and retry at the normal interval.
+	// Unknown error, including unrecognized API rejections: report failed and retry at the normal interval.
 	default:
 		attrs := append([]any{
 			slogx.Err(err),
