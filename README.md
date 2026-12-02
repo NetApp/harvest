@@ -1,8 +1,8 @@
 # What is NetApp Harvest?
 
-> Harvest is the open-metrics endpoint for ONTAP, StorageGRID, E-Series and Cisco Nexus Switches
+> Harvest is the open-metrics endpoint for ONTAP, StorageGRID, E-Series, Cisco Nexus and Arista Switches
 
-NetApp Harvest brings observability to ONTAP, StorageGRID, E-Series and Cisco Nexus Switches by collecting performance, capacity and hardware metrics,
+NetApp Harvest brings observability to ONTAP, StorageGRID, E-Series, Cisco Nexus and Arista Switches by collecting performance, capacity and hardware metrics,
 transforming them and routing them to your choice of a time-series database.
 
 The included Grafana dashboards deliver the datacenter insights you need, while
@@ -32,7 +32,7 @@ and GitHub [discussions](https://github.com/NetApp/harvest/discussions). Come jo
 
 # Model Context Protocol (MCP)
 
-:sparkles: Query your Harvest-collected ONTAP, StorageGRID, E-Series and Cisco metrics with [Harvest's MCP server](https://netapp.github.io/harvest/nightly/mcp/overview/)
+:sparkles: Query your Harvest-collected ONTAP, StorageGRID, E-Series, Cisco and Arista metrics with [Harvest's MCP server](https://netapp.github.io/harvest/nightly/mcp/overview/)
 
 ---
 
