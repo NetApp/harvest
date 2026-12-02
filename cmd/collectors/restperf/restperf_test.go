@@ -19,13 +19,14 @@ import (
 	"sort"
 	"testing"
 	"time"
+	"unsafe"
 )
 
 const (
 	pollerName = "test"
 )
 
-func Test_parseMetricResponse(t *testing.T) {
+func Test_parseMetricResponses(t *testing.T) {
 	data, err := os.ReadFile("testdata/submetrics.json")
 	assert.Nil(t, err)
 	instanceData := gjson.GetBytes(data, "records.0")
@@ -65,6 +66,109 @@ func Test_parseMetricResponse(t *testing.T) {
 	}
 }
 
+// Test_parseMetricResponse covers each return path of parseMetricResponse. It also checks that no
+// returned string points into the instance JSON: parseMetricResponse reads instanceData without
+// copying it, so a value that is not cloned or newly built would keep the whole response alive.
+func Test_parseMetricResponse(t *testing.T) {
+	data, err := os.ReadFile("testdata/submetrics.json")
+	assert.Nil(t, err)
+
+	tests := []struct {
+		name   string
+		json   string
+		path   string // where the instance lives in json, empty for the root
+		metric string
+		want   *metricResponse
+	}{
+		{
+			name:   "number value",
+			json:   `{"counters":[{"name":"m","value":42}]}`,
+			metric: "m",
+			want:   &metricResponse{value: "42"},
+		},
+		{
+			name:   "string value",
+			json:   `{"counters":[{"name":"m","value":"abc"}]}`,
+			metric: "m",
+			want:   &metricResponse{value: "abc"},
+		},
+		{
+			name:   "array",
+			json:   `{"counters":[{"name":"m","values":[1,2],"labels":["a","b"]}]}`,
+			metric: "m",
+			want:   &metricResponse{value: "1,2", label: "a,b", isArray: true},
+		},
+		{
+			name:   "sub-counters",
+			json:   string(data),
+			path:   "records.0",
+			metric: "rss_matrix",
+			want: &metricResponse{
+				label:   "tx_frames#queue_0,tx_frames#queue_1,tx_frames#queue_2,tx_bytes#queue_0,tx_bytes#queue_1,tx_bytes#queue_2",
+				value:   "6177010,1605252882,0,3,1,4",
+				isArray: true,
+			},
+		},
+		{
+			// strings.Join returns a lone element unchanged. The sub-values come from a # query, which gjson
+			// builds into a new string, so this catches a missing clone only if the loop reads sub-counters directly.
+			name:   "single sub-value",
+			json:   `{"counters":[{"name":"m","labels":["a"],"counters":[{"label":"x","values":[7]}]}]}`,
+			metric: "m",
+			want:   &metricResponse{value: "7", label: "x#a", isArray: true},
+		},
+		{
+			name:   "missing metric",
+			json:   `{"counters":[{"name":"m","value":42}]}`,
+			metric: "other",
+			want:   &metricResponse{},
+		},
+		{
+			// the # query skips sub-counters without a label, so there are fewer labels than values
+			name:   "sub-counter without label",
+			json:   `{"counters":[{"name":"m","labels":["a","b"],"counters":[{"values":[1]},{"label":"y","values":[2]}]}]}`,
+			metric: "m",
+			want:   &metricResponse{},
+		},
+		{
+			name:   "more sub-values than labels",
+			json:   `{"counters":[{"name":"m","labels":["a"],"counters":[{"label":"x","values":[1,2]}]}]}`,
+			metric: "m",
+			want:   &metricResponse{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			instanceData := gjson.Parse(tt.json)
+			if tt.path != "" {
+				instanceData = instanceData.Get(tt.path)
+			}
+
+			got := parseMetricResponse(instanceData, tt.metric)
+
+			diff := cmp.Diff(got, tt.want, cmp.AllowUnexported(metricResponse{}))
+			assert.Equal(t, diff, "")
+			if pointsInto(got.value, tt.json) {
+				t.Errorf("value %q points into the instance JSON, it must be cloned", got.value)
+			}
+			if pointsInto(got.label, tt.json) {
+				t.Errorf("label %q points into the instance JSON, it must be cloned", got.label)
+			}
+		})
+	}
+}
+
+// pointsInto reports whether s starts inside buf's memory.
+func pointsInto(s, buf string) bool {
+	if s == "" || buf == "" {
+		return false
+	}
+	p := uintptr(unsafe.Pointer(unsafe.StringData(s)))
+	start := uintptr(unsafe.Pointer(unsafe.StringData(buf)))
+	return p >= start && p < start+uintptr(len(buf))
+}
+
 var (
 	ms             []*matrix.Matrix
 	benchPerf      *RestPerf
@@ -84,7 +188,10 @@ func TestMain(m *testing.M) {
 	fullPollData[0].Timestamp = now.UnixNano()
 	mat := benchPerf.Matrix[benchPerf.Object]
 	_, _ = benchPerf.pollInstance(mat, perfToJSON(propertiesData), 0)
-	_, _, _ = benchPerf.processPerfRecords(fullPollData, mat, mat, set.New())
+	if count, _, _ := benchPerf.processPerfRecords(fullPollData, mat, mat, set.New()); count == 0 {
+		fmt.Fprintln(os.Stderr, "TestMain: processPerfRecords processed no metrics")
+		os.Exit(1)
+	}
 	_, _ = benchPerf.cookCounters(mat, mat)
 
 	os.Exit(m.Run())
@@ -98,12 +205,16 @@ func BenchmarkRestPerf_PollData(b *testing.B) {
 	for b.Loop() {
 		now = now.Add(time.Minute * 15)
 		fullPollData[0].Timestamp = now.UnixNano()
-		mat := matrix.New("Volume", "Volume", "Volume")
+		// Start from the collector's metric template so the timestamp metric that
+		// processPerfRecords requires is registered, without carrying data or instances over.
+		mat := benchPerf.Matrix[benchPerf.Object].CloneMetricTemplate()
 		mi, _ := benchPerf.pollInstance(mat, perfToJSON(propertiesData), 0)
 		for _, mm := range mi {
 			ms = append(ms, mm)
 		}
-		_, _, _ = benchPerf.processPerfRecords(fullPollData, mat, mat, set.New())
+		if count, _, _ := benchPerf.processPerfRecords(fullPollData, mat, mat, set.New()); count == 0 {
+			b.Fatal("processPerfRecords processed no metrics")
+		}
 		m, err := benchPerf.cookCounters(mat, mat)
 		if err != nil {
 			b.Errorf("error: %v", err)
