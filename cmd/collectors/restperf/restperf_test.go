@@ -170,7 +170,6 @@ func pointsInto(s, buf string) bool {
 }
 
 var (
-	ms             []*matrix.Matrix
 	benchPerf      *RestPerf
 	fullPollData   []rest.PerfRecord
 	propertiesData []rest.PerfRecord
@@ -197,8 +196,9 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// b.Loop keeps the loop body from being optimized away, so results are not kept in a package-level sink.
+// Retaining every iteration's matrices would grow the heap with b.N and add GC work to ns/op.
 func BenchmarkRestPerf_PollData(b *testing.B) {
-	ms = make([]*matrix.Matrix, 0)
 	now := time.Now().Truncate(time.Second)
 	fullPollData[0].Timestamp = now.UnixNano()
 
@@ -208,19 +208,12 @@ func BenchmarkRestPerf_PollData(b *testing.B) {
 		// Start from the collector's metric template so the timestamp metric that
 		// processPerfRecords requires is registered, without carrying data or instances over.
 		mat := benchPerf.Matrix[benchPerf.Object].CloneMetricTemplate()
-		mi, _ := benchPerf.pollInstance(mat, perfToJSON(propertiesData), 0)
-		for _, mm := range mi {
-			ms = append(ms, mm)
-		}
+		_, _ = benchPerf.pollInstance(mat, perfToJSON(propertiesData), 0)
 		if count, _, _ := benchPerf.processPerfRecords(fullPollData, mat, mat, set.New()); count == 0 {
 			b.Fatal("processPerfRecords processed no metrics")
 		}
-		m, err := benchPerf.cookCounters(mat, mat)
-		if err != nil {
+		if _, err := benchPerf.cookCounters(mat, mat); err != nil {
 			b.Errorf("error: %v", err)
-		}
-		for _, mm := range m {
-			ms = append(ms, mm)
 		}
 	}
 }
