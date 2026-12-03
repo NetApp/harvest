@@ -483,8 +483,10 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 		response, rd, pd, err := z.Client.InvokeWithTimers(z.testFilePath, headers)
 
 		if err != nil {
-			if isStaleInstanceCache(err) {
-				return nil, z.refreshStaleInstances(err)
+			if errors.Is(err, errs.ErrNoInstance) {
+				// All requested instances in this batch were deleted after the last instance poll.
+				// Keep polling remaining batches, as RestPerf does; the scheduled instance task purges stale keys.
+				continue
 			}
 			if z.batchSize > 100 {
 				errMsg := strings.ToLower(err.Error())
@@ -736,15 +738,18 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 		} // end loop over instances
 	} // end batch request
 
+	if batchCount == 0 && len(instanceKeys) > 0 {
+		// Every batch returned ErrNoInstance (all cached instances were deleted).
+		// Skip this poll instead of returning ErrNoInstance, which would put the data task in standby
+		// and suspend the instance task from purging the stale keys and entering standby itself.
+		return nil, nil
+	}
+
 	if z.Query == objWorkloadDetail || z.Query == objWorkloadDetailVolume {
 		if rd, pd, err := z.getParentOpsCounters(curMat, z.keyName); err == nil {
 			apiT += rd
 			parseT += pd
 		} else {
-			// The parent workload request uses the same cached instance keys, so it can go stale too.
-			if isStaleInstanceCache(err) {
-				return nil, z.refreshStaleInstances(err)
-			}
 			// no point to continue as we can't calculate the other counters
 			return nil, err
 		}
@@ -1000,6 +1005,9 @@ func (z *ZapiPerf) getParentOpsCounters(data *matrix.Matrix, keyAttr string) (ti
 
 		response, rt, pt, err := z.Client.InvokeWithTimers("")
 		if err != nil {
+			if errors.Is(err, errs.ErrNoInstance) {
+				continue
+			}
 			return apiT, parseT, err
 		}
 
@@ -1569,46 +1577,18 @@ func parseHistogramLabels(elem *node.Node) ([]string, string) {
 	return labels, msg
 }
 
-// instanceListErr reports "Instance name does not exist" from perf-object-instance-list-info-iter as
-// ErrObjectNotAvailable: when listing instances, it means the object is not used on this cluster (e.g., fcp_port).
-// The ZAPI client can't do this for every request. From perf-object-get-instances it can mean one cached
-// instance was deleted, and standing by there would stop the instance refresh.
+// instanceListErr reports 13001 "Instance name does not exist" from perf-object-instance-list-info-iter
+// as ErrObjectNotAvailable: when listing instances, it means the object is not used on this cluster (e.g., fcp_port).
+// Scoped to this request so an unexpected 13001 from another ZAPI still fails.
 func instanceListErr(requestName string, err error) error {
-	if requestName == "perf-object-instance-list-info-iter" {
-		if herr, ok := instanceNotExist(err); ok {
-			return errs.New(errs.ErrObjectNotAvailable, herr.Message, errs.WithErrorNum(herr.ErrNum))
-		}
+	if requestName != "perf-object-instance-list-info-iter" {
+		return err
+	}
+	herr, ok := errors.AsType[errs.HarvestError](err)
+	if ok && herr.ErrNum == errs.ZAPIInternalError && strings.HasPrefix(herr.Message, "Instance name does not exist") {
+		return errs.New(errs.ErrObjectNotAvailable, herr.Message, errs.WithErrorNum(herr.ErrNum))
 	}
 	return err
-}
-
-// refreshStaleInstances refreshes the instance cache after a data request failed because cached instances
-// were deleted after the last instance poll. The caller skips this poll. Returning the stale-cache error
-// would put the data task in standby, and standby skips the instance task, so the cache would never be refreshed.
-// It returns the refresh error, if any, for handlePollError to classify, e.g., connection or permission denied.
-func (z *ZapiPerf) refreshStaleInstances(err error) error {
-	z.Logger.Info("cached instances no longer exist, refreshing instances", slogx.Err(err))
-	_, iErr := z.PollInstance()
-	// All instances are gone and the cache is now empty. Don't return ErrNoInstance: it would make
-	// the data task the standby task, and its next poll, with an empty cache, succeeds and recovers.
-	// The instance task reports no instances on its next run and stands by.
-	if errors.Is(iErr, errs.ErrNoInstance) {
-		return nil
-	}
-	return iErr
-}
-
-// isStaleInstanceCache reports whether perf-object-get-instances failed because the requested instances no
-// longer exist: 13001 "Instance name does not exist" when some are gone, or 61110 (ErrNoInstance) when all are.
-func isStaleInstanceCache(err error) bool {
-	_, ok := instanceNotExist(err)
-	return ok || errors.Is(err, errs.ErrNoInstance)
-}
-
-// instanceNotExist matches ONTAP rejection 13001 "Instance name does not exist".
-func instanceNotExist(err error) (errs.HarvestError, bool) {
-	herr, ok := errors.AsType[errs.HarvestError](err)
-	return herr, ok && herr.ErrNum == errs.ZAPIInternalError && strings.HasPrefix(herr.Message, "Instance name does not exist")
 }
 
 // PollInstance updates instance cache

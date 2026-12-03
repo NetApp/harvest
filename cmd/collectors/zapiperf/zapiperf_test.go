@@ -369,9 +369,9 @@ func TestPollInstanceNoInstances(t *testing.T) {
 	}
 }
 
-// TestPollDataAllInstancesDeleted checks that when every cached instance was deleted, PollData empties
-// the cache and skips the poll without an error. Returning ErrNoInstance would make the data task the
-// standby task, and its next poll, with an empty cache, would succeed and recover from standby.
+// TestPollDataAllInstancesDeleted checks that when every cached instance was deleted (errno 61110),
+// PollData skips the poll without returning ErrNoInstance. Returning ErrNoInstance would make the data
+// task the standby task and suspend PollInstance from purging the stale keys and entering standby itself.
 func TestPollDataAllInstancesDeleted(t *testing.T) {
 	z := NewZapiPerf("Lun", "lun.yaml")
 
@@ -381,16 +381,20 @@ func TestPollDataAllInstancesDeleted(t *testing.T) {
 	z.testFilePath = "testdata/pollInstance1.xml"
 	_, err = z.PollInstance()
 	assert.Nil(t, err)
-	if len(z.Matrix[z.Object].GetInstances()) == 0 {
-		t.Fatal("instance cache is empty, nothing to purge")
+	want := len(z.Matrix[z.Object].GetInstances())
+	if want == 0 {
+		t.Fatal("instance cache is empty")
 	}
 
-	// In test mode, perf-object-get-instances and the refresh's instance list read the same fixture.
 	z.testFilePath = "testdata/pollNoInstances.xml"
 	data, err := z.PollData()
 
 	assert.Nil(t, err)
 	assert.Nil(t, data)
+	// The scheduled instance poll purges the stale keys and enters standby.
+	assert.Equal(t, len(z.Matrix[z.Object].GetInstances()), want)
+	_, err = z.PollInstance()
+	assert.ErrorIs(t, err, errs.ErrNoInstance)
 	assert.Equal(t, len(z.Matrix[z.Object].GetInstances()), 0)
 }
 
@@ -573,16 +577,4 @@ func TestInstanceListErr(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestIsStaleInstanceCache(t *testing.T) {
-	someGone := zapiRejected(zapiInstanceNotExist, errs.ZAPIInternalError)
-	allGone := errs.New(errs.ErrNoInstance, "For nfsv3 object, no instances were found to match the given query.", errs.WithErrorNum(errs.ZAPINoInstances))
-
-	assert.True(t, isStaleInstanceCache(someGone))
-	assert.True(t, isStaleInstanceCache(allGone))
-	assert.False(t, isStaleInstanceCache(zapiRejected("System busy", errs.ZAPIInternalError)))
-	assert.False(t, isStaleInstanceCache(zapiRejected(zapiInstanceNotExist, errs.ErrNumZAPISuspended)))
-	assert.False(t, isStaleInstanceCache(errs.New(errs.ErrConnection, "refused")))
-	assert.False(t, isStaleInstanceCache(errs.New(errs.ErrPermissionDenied, "Insufficient privileges", errs.WithErrorNum(errs.ZAPIPermissionDenied))))
 }
