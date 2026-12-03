@@ -32,8 +32,10 @@ func Test_dashboardSlug(t *testing.T) {
 		{title: "ONTAP: StorageGrid FabricPool", want: "ontap3a-storagegrid-fabricpool"},
 		{title: "ONTAP: File System Analytics (FSA)", want: "ontap3a-file-system-analytics-fsa"},
 		{title: "ONTAP: Aggregate 7 mode", want: "ontap3a-aggregate-7-mode"},
-		// Grafana gives "ontap3a-disks-and-shelves"
-		{title: "ONTAP: Disks & Shelves", want: "ontap3a-disks--shelves"},
+		{title: "ONTAP: Disks & Shelves", want: "ontap3a-disks-and-shelves"},
+		{title: "ONTAP: Datacenter & Cluster", want: "ontap3a-datacenter-and-cluster"},
+		{title: "ONTAP: Foo - Bar", want: "ontap3a-foo-bar"},
+		{title: "  ONTAP: Foo (Bar)  ", want: "ontap3a-foo-bar"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.title, func(t *testing.T) {

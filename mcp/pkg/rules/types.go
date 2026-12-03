@@ -35,7 +35,7 @@ type RuleFileInfo struct {
 // CreateRuleRequest represents the input for creating a new alert rule
 type CreateRuleRequest struct {
 	RuleName    string `json:"rule_name" jsonschema:"Name for the alert rule"`
-	Expression  string `json:"expression" jsonschema:"PromQL expression. See docs://ontap-metrics docs://storagegrid-metrics docs://cisco-switch-metrics for available metrics"`
+	Expression  string `json:"expression" jsonschema:"PromQL expression. Use search_metrics and get_metric_description to discover available ONTAP, StorageGRID, E-Series, Cisco and Arista metrics"`
 	Duration    string `json:"duration,omitempty" jsonschema:"Duration the condition must be true to fire alert (e.g. 5m, 30s)"`
 	Severity    string `json:"severity,omitempty" jsonschema:"Alert severity: critical, warning, info"`
 	Summary     string `json:"summary,omitempty" jsonschema:"Brief description of what the alert indicates"`
