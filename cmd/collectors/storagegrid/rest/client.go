@@ -170,11 +170,7 @@ func (c *Client) GetMetricQuery(metric string, result *[]gjson.Result) error {
 // and appends flattened "data" elements to result.
 func appendDataResults(fetched []byte, result *[]gjson.Result) {
 	for _, r := range gjson.ParseBytesNoCopy(fetched).Get("data").Array() {
-		if r.IsArray() {
-			*result = append(*result, r.Array()...)
-		} else {
-			*result = append(*result, r)
-		}
+		*result = append(*result, r.Array()...)
 	}
 }
 
