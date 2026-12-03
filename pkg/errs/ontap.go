@@ -96,6 +96,7 @@ var (
 	MetroClusterNotConfigured   = OntapRestCode{"MetroCluster is not configured in cluster", 2426405}
 	MetroClusterCheckInProgress = OntapRestCode{"MetroCluster check in progress", 2428841}
 	CMReject                    = OntapRestCode{"CM reject", 8585368}
+	NotSupportedOnPlatform      = OntapRestCode{"This command is not supported on this platform", 14548993}
 )
 
 func IsRestErr(err error, sentinel OntapRestCode) bool {

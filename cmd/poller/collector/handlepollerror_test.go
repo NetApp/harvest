@@ -33,36 +33,8 @@ func restFetchErr(code errs.OntapRestCode) error {
 	return fmt.Errorf("failed to fetch data: %w", fmt.Errorf("error making request %w", restErr))
 }
 
-// An API that does not exist on the cluster's ONTAP version is expected, not a failure.
-// The task stands by for an hour instead of entering the failed state.
-func TestHandlePollErrorAPINotFoundStandsBy(t *testing.T) {
-	c, task := newPollErrorCollector(t)
-
-	retryDelay := c.handlePollError(task, restFetchErr(errs.APINotFound), time.Second, 1)
-
-	assert.Equal(t, retryDelay, 1)
-	assert.True(t, c.Schedule.IsStandBy())
-	assert.Equal(t, task.GetInterval(), 1*time.Hour)
-	assert.Equal(t, c.Status, uint8(1))
-	assert.Equal(t, c.Message, errs.APINotFound.Name)
-}
-
-// Contrast with APINotFound: a REST error the collector does not recognize marks the collector failed
-// and leaves the schedule alone.
-func TestHandlePollErrorUnknownRestErrorFails(t *testing.T) {
-	c, task := newPollErrorCollector(t)
-
-	unknown := errs.OntapRestCode{Name: "Unexpected argument", Code: 262179}
-	retryDelay := c.handlePollError(task, restFetchErr(unknown), time.Second, 1)
-
-	assert.Equal(t, retryDelay, 1)
-	assert.False(t, c.Schedule.IsStandBy())
-	assert.Equal(t, task.GetInterval(), 3*time.Minute)
-	assert.Equal(t, c.Status, uint8(2))
-}
-
 func TestHandlePollErrorStatus(t *testing.T) {
-	metroCluster := errs.New(errs.ErrMetroClusterNotConfigured, "MetroCluster is not configured in cluster")
+	unknownRest := restFetchErr(errs.OntapRestCode{Name: "Unexpected argument", Code: 262179})
 
 	tests := []struct {
 		name         string
@@ -72,6 +44,22 @@ func TestHandlePollErrorStatus(t *testing.T) {
 		wantStandBy  bool
 		wantInterval time.Duration
 	}{
+		{
+			// An API that does not exist on the cluster's ONTAP version is expected, not a failure.
+			name:         "REST API not found stands by for an hour",
+			err:          restFetchErr(errs.APINotFound),
+			wantStatus:   1,
+			wantMessage:  errs.APINotFound.Name,
+			wantStandBy:  true,
+			wantInterval: time.Hour,
+		},
+		{
+			name:         "unknown REST error fails at the normal interval",
+			err:          unknownRest,
+			wantStatus:   2,
+			wantMessage:  unknownRest.Error(),
+			wantInterval: 3 * time.Minute,
+		},
 		{
 			name:         "object not available stands by for an hour",
 			err:          errs.New(errs.ErrObjectNotAvailable, "Counter collection is disabled", errs.WithErrorNum(errs.ZAPIInternalError)),
@@ -105,15 +93,7 @@ func TestHandlePollErrorStatus(t *testing.T) {
 		},
 		{
 			name:         "MetroCluster not configured stands by",
-			err:          metroCluster,
-			wantStatus:   1,
-			wantMessage:  errs.ErrMetroClusterNotConfigured.Error(),
-			wantStandBy:  true,
-			wantInterval: time.Hour,
-		},
-		{
-			name:         "MetroCluster joined with a rejection takes the MetroCluster case",
-			err:          errors.Join(errs.ErrAPIRequestRejected, metroCluster),
+			err:          errs.New(errs.ErrMetroClusterNotConfigured, "MetroCluster is not configured in cluster"),
 			wantStatus:   1,
 			wantMessage:  errs.ErrMetroClusterNotConfigured.Error(),
 			wantStandBy:  true,
@@ -122,15 +102,6 @@ func TestHandlePollErrorStatus(t *testing.T) {
 		{
 			name:         "permission denied wins over object not available",
 			err:          errors.Join(errs.ErrPermissionDenied, errs.ErrObjectNotAvailable),
-			wantStatus:   2,
-			wantMessage:  errs.ErrPermissionDenied.Error(),
-			wantStandBy:  true,
-			wantInterval: time.Hour,
-		},
-		{
-			// Guards against ErrPermissionDenied moving below a case that matches ErrAPIRequestRejected.
-			name:         "permission denied wins over API request rejected",
-			err:          errors.Join(errs.ErrPermissionDenied, errs.ErrAPIRequestRejected),
 			wantStatus:   2,
 			wantMessage:  errs.ErrPermissionDenied.Error(),
 			wantStandBy:  true,

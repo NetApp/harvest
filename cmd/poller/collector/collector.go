@@ -616,8 +616,6 @@ func (c *AbstractCollector) GetStatus() (uint8, string, string) {
 	return c.Status, Status[c.Status], c.Message
 }
 
-// SetStatus sets the current state of the collector to one
-// of the values defined by CollectorStatus
 // handlePollError decides how to reschedule a task whose poll failed and sets the collector status.
 // It returns the updated retry delay, in seconds, used when the target is unreachable.
 func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, taskTime time.Duration, retryDelay int) int {
@@ -685,7 +683,7 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 	// The API does not exist on this ONTAP version, e.g., a template that falls back to an older cluster.
 	// This is not a collector failure, so stand by instead of entering the failed state.
 	case errs.IsRestErr(err, errs.APINotFound):
-		c.Schedule.SetStandByModeMax(task, 1*time.Hour)
+		standByHourly(c.Schedule, task)
 		c.SetStatus(1, errs.APINotFound.Name)
 		c.Logger.Info("API not found, entering standby", slogx.Err(err), slog.String("task", task.Name))
 
@@ -710,9 +708,8 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 		)
 
 	// Missing ONTAP role or privilege. The user must fix the role, so report failed.
-	// Must stay above the standby cases below.
 	case errors.Is(err, errs.ErrPermissionDenied):
-		standbyDelay := standByOnPermissionDenied(c.Schedule, task)
+		standbyDelay := standByHourly(c.Schedule, task)
 		c.SetStatus(2, errs.ErrPermissionDenied.Error())
 		c.Logger.Error(
 			"permission denied, entering standby mode. Check the role for this poller",
@@ -722,9 +719,8 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 		)
 
 	// Object not used on this cluster, e.g., fcvi without MetroCluster FC. Nothing to fix, so stand by.
-	// Not Max, so a 24h counter task still retries hourly.
 	case errors.Is(err, errs.ErrObjectNotAvailable):
-		c.Schedule.SetStandByMode(task, 1*time.Hour)
+		standByHourly(c.Schedule, task)
 		c.SetStatus(1, errs.ErrObjectNotAvailable.Error())
 		c.Logger.Info("object not available on cluster, entering standby", slogx.Err(err), slog.String("task", task.Name))
 
@@ -737,9 +733,8 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 		}, pollErrorAttrs(err)...)
 		c.Logger.Error("poll failed", attrs...)
 
-		var herr errs.HarvestError
 		errMsg := err.Error()
-		if ok := errors.As(err, &herr); ok {
+		if herr, ok := errors.AsType[errs.HarvestError](err); ok && herr.Inner != nil {
 			errMsg = herr.Inner.Error()
 		}
 
@@ -748,6 +743,8 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 	return retryDelay
 }
 
+// SetStatus sets the current state of the collector to one
+// of the values defined by CollectorStatus
 func (c *AbstractCollector) SetStatus(status uint8, msg string) {
 	if status >= uint8(len(Status)) {
 		panic("invalid status code " + strconv.FormatUint(uint64(status), 10))

@@ -26,6 +26,7 @@ package zapiperf
 
 import (
 	"context"
+	"errors"
 	"github.com/netapp/harvest/v2/cmd/collectors"
 	"github.com/netapp/harvest/v2/cmd/collectors/zapiperf/plugins/disk"
 	"github.com/netapp/harvest/v2/cmd/collectors/zapiperf/plugins/externalserviceoperation"
@@ -482,26 +483,32 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 		response, rd, pd, err := z.Client.InvokeWithTimers(z.testFilePath, headers)
 
 		if err != nil {
-			errMsg := strings.ToLower(err.Error())
-			// if ONTAP complains about batch size, use a smaller batch size
-			if strings.Contains(errMsg, "resource limit exceeded") && z.batchSize > 100 {
-				z.Logger.Error(
-					"Changed batch_size",
-					slogx.Err(err),
-					slog.Int("oldBatchSize", z.batchSize),
-					slog.Int("newBatchSize", z.batchSize-100),
-				)
-				z.batchSize -= 100
-				return nil, nil
-			} else if strings.Contains(errMsg, "timeout: operation") && z.batchSize > 100 {
-				z.Logger.Error(
-					"ONTAP timeout, reducing batch size",
-					slogx.Err(err),
-					slog.Int("oldBatchSize", z.batchSize),
-					slog.Int("newBatchSize", z.batchSize-100),
-				)
-				z.batchSize -= 100
-				return nil, nil
+			if isStaleInstanceCache(err) {
+				return nil, z.refreshStaleInstances(err)
+			}
+			if z.batchSize > 100 {
+				errMsg := strings.ToLower(err.Error())
+				switch {
+				// if ONTAP complains about batch size, use a smaller batch size
+				case strings.Contains(errMsg, "resource limit exceeded"):
+					z.Logger.Error(
+						"Changed batch_size",
+						slogx.Err(err),
+						slog.Int("oldBatchSize", z.batchSize),
+						slog.Int("newBatchSize", z.batchSize-100),
+					)
+					z.batchSize -= 100
+					return nil, nil
+				case strings.Contains(errMsg, "timeout: operation"):
+					z.Logger.Error(
+						"ONTAP timeout, reducing batch size",
+						slogx.Err(err),
+						slog.Int("oldBatchSize", z.batchSize),
+						slog.Int("newBatchSize", z.batchSize-100),
+					)
+					z.batchSize -= 100
+					return nil, nil
+				}
 			}
 			return nil, err
 		}
@@ -734,6 +741,10 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 			apiT += rd
 			parseT += pd
 		} else {
+			// The parent workload request uses the same cached instance keys, so it can go stale too.
+			if isStaleInstanceCache(err) {
+				return nil, z.refreshStaleInstances(err)
+			}
 			// no point to continue as we can't calculate the other counters
 			return nil, err
 		}
@@ -1558,6 +1569,48 @@ func parseHistogramLabels(elem *node.Node) ([]string, string) {
 	return labels, msg
 }
 
+// instanceListErr reports "Instance name does not exist" from perf-object-instance-list-info-iter as
+// ErrObjectNotAvailable: when listing instances, it means the object is not used on this cluster (e.g., fcp_port).
+// The ZAPI client can't do this for every request. From perf-object-get-instances it can mean one cached
+// instance was deleted, and standing by there would stop the instance refresh.
+func instanceListErr(requestName string, err error) error {
+	if requestName == "perf-object-instance-list-info-iter" {
+		if herr, ok := instanceNotExist(err); ok {
+			return errs.New(errs.ErrObjectNotAvailable, herr.Message, errs.WithErrorNum(herr.ErrNum))
+		}
+	}
+	return err
+}
+
+// refreshStaleInstances refreshes the instance cache after a data request failed because cached instances
+// were deleted after the last instance poll. The caller skips this poll. Returning the stale-cache error
+// would put the data task in standby, and standby skips the instance task, so the cache would never be refreshed.
+// It returns the refresh error, if any, for handlePollError to classify, e.g., connection or permission denied.
+func (z *ZapiPerf) refreshStaleInstances(err error) error {
+	z.Logger.Info("cached instances no longer exist, refreshing instances", slogx.Err(err))
+	_, iErr := z.PollInstance()
+	// All instances are gone and the cache is now empty. Don't return ErrNoInstance: it would make
+	// the data task the standby task, and its next poll, with an empty cache, succeeds and recovers.
+	// The instance task reports no instances on its next run and stands by.
+	if errors.Is(iErr, errs.ErrNoInstance) {
+		return nil
+	}
+	return iErr
+}
+
+// isStaleInstanceCache reports whether perf-object-get-instances failed because the requested instances no
+// longer exist: 13001 "Instance name does not exist" when some are gone, or 61110 (ErrNoInstance) when all are.
+func isStaleInstanceCache(err error) bool {
+	_, ok := instanceNotExist(err)
+	return ok || errors.Is(err, errs.ErrNoInstance)
+}
+
+// instanceNotExist matches ONTAP rejection 13001 "Instance name does not exist".
+func instanceNotExist(err error) (errs.HarvestError, bool) {
+	herr, ok := errors.AsType[errs.HarvestError](err)
+	return herr, ok && herr.ErrNum == errs.ZAPIInternalError && strings.HasPrefix(herr.Message, "Instance name does not exist")
+}
+
 // PollInstance updates instance cache
 func (z *ZapiPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 
@@ -1646,17 +1699,20 @@ func (z *ZapiPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 		responseData, batchErr := z.Client.InvokeBatchRequest(request, batchTag, z.testFilePath, headers)
 
 		if batchErr != nil {
-			// Logged by handlePollError.
-			z.Logger.Debug(
-				"InvokeBatchRequest failed",
-				slogx.Err(batchErr),
-				slog.String("request", request.GetNameS()),
-				slog.String("batchTag", batchTag),
-			)
 			apiD += time.Since(apiT)
-			// Propagate the request error instead of reporting ErrNoInstance, so the framework can
-			// classify it. ErrConnection gets a 4s retry instead of a 10m standby.
-			fetchErr = batchErr
+			// 61110: no (more) instances match. Leave fetchErr nil so the purge below drops deleted instances.
+			if !errors.Is(batchErr, errs.ErrNoInstance) {
+				// Logged by handlePollError.
+				z.Logger.Debug(
+					"InvokeBatchRequest failed",
+					slogx.Err(batchErr),
+					slog.String("request", request.GetNameS()),
+					slog.String("batchTag", batchTag),
+				)
+				// Propagate the request error instead of reporting ErrNoInstance, so the framework can
+				// classify it. ErrConnection gets a 4s retry instead of a 10m standby.
+				fetchErr = instanceListErr(request.GetNameS(), batchErr)
+			}
 			break
 		}
 

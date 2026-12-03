@@ -339,19 +339,58 @@ func TestPollInstancePurgesOnSuccess(t *testing.T) {
 	assert.Equal(t, len(z.Matrix[z.Object].GetInstances()), 12)
 }
 
-// TestPollInstanceNoInstances checks that an object which legitimately has no instances still
-// reports ErrNoInstance, and that the stale cache is purged.
+// TestPollInstanceNoInstances checks that both an empty passed response and errno 61110 report
+// ErrNoInstance and purge deleted instances from the cache.
 func TestPollInstanceNoInstances(t *testing.T) {
+	tests := []struct {
+		name    string
+		fixture string
+	}{
+		{name: "empty response", fixture: "testdata/pollInstanceEmpty.xml"},
+		{name: "errno 61110", fixture: "testdata/pollNoInstances.xml"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			z := NewZapiPerf("Lun", "lun.yaml")
+
+			z.testFilePath = "testdata/pollInstance1.xml"
+			_, err := z.PollInstance()
+			assert.Nil(t, err)
+			if len(z.Matrix[z.Object].GetInstances()) == 0 {
+				t.Fatal("instance cache is empty, nothing to purge")
+			}
+
+			z.testFilePath = tt.fixture
+			_, err = z.PollInstance()
+
+			assert.ErrorIs(t, err, errs.ErrNoInstance)
+			assert.Equal(t, len(z.Matrix[z.Object].GetInstances()), 0)
+		})
+	}
+}
+
+// TestPollDataAllInstancesDeleted checks that when every cached instance was deleted, PollData empties
+// the cache and skips the poll without an error. Returning ErrNoInstance would make the data task the
+// standby task, and its next poll, with an empty cache, would succeed and recover from standby.
+func TestPollDataAllInstancesDeleted(t *testing.T) {
 	z := NewZapiPerf("Lun", "lun.yaml")
 
-	z.testFilePath = "testdata/pollInstance1.xml"
-	_, err := z.PollInstance()
+	z.testFilePath = "testdata/pollCounter.xml"
+	_, err := z.PollCounter()
 	assert.Nil(t, err)
-
-	z.testFilePath = "testdata/pollInstanceEmpty.xml"
+	z.testFilePath = "testdata/pollInstance1.xml"
 	_, err = z.PollInstance()
+	assert.Nil(t, err)
+	if len(z.Matrix[z.Object].GetInstances()) == 0 {
+		t.Fatal("instance cache is empty, nothing to purge")
+	}
 
-	assert.ErrorIs(t, err, errs.ErrNoInstance)
+	// In test mode, perf-object-get-instances and the refresh's instance list read the same fixture.
+	z.testFilePath = "testdata/pollNoInstances.xml"
+	data, err := z.PollData()
+
+	assert.Nil(t, err)
+	assert.Nil(t, data)
 	assert.Equal(t, len(z.Matrix[z.Object].GetInstances()), 0)
 }
 
@@ -502,4 +541,48 @@ func TestWorkloadQueueLatencyThreshold(t *testing.T) {
 	if math.Abs(got-10) > 0.1 {
 		t.Errorf("iops_total got=%v want=about 10", got)
 	}
+}
+
+const zapiInstanceNotExist = "Instance name does not exist"
+
+func zapiRejected(reason, errNum string) error {
+	return errs.New(errs.ErrAPIRequestRejected, reason, errs.WithErrorNum(errNum))
+}
+
+func TestInstanceListErr(t *testing.T) {
+	const instanceList = "perf-object-instance-list-info-iter"
+	tests := []struct {
+		name    string
+		request string
+		err     error
+		want    error
+	}{
+		{name: "fcp_port instance list", request: instanceList, err: zapiRejected(zapiInstanceNotExist, errs.ZAPIInternalError), want: errs.ErrObjectNotAvailable},
+		{name: "wrapped rejection", request: instanceList, err: fmt.Errorf("wrapped: %w", zapiRejected(zapiInstanceNotExist, errs.ZAPIInternalError)), want: errs.ErrObjectNotAvailable},
+		{name: "get-instances keeps rejection", request: "perf-object-get-instances", err: zapiRejected(zapiInstanceNotExist, errs.ZAPIInternalError), want: errs.ErrAPIRequestRejected},
+		{name: "other errno keeps rejection", request: instanceList, err: zapiRejected(zapiInstanceNotExist, errs.ErrNumZAPISuspended), want: errs.ErrAPIRequestRejected},
+		{name: "other reason keeps rejection", request: instanceList, err: zapiRejected("System busy", errs.ZAPIInternalError), want: errs.ErrAPIRequestRejected},
+		{name: "connection error unchanged", request: instanceList, err: errs.New(errs.ErrConnection, "refused"), want: errs.ErrConnection},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := instanceListErr(tt.request, tt.err)
+			assert.ErrorIs(t, got, tt.want)
+			if errors.Is(tt.want, errs.ErrObjectNotAvailable) {
+				assert.False(t, errors.Is(got, errs.ErrAPIRequestRejected))
+			}
+		})
+	}
+}
+
+func TestIsStaleInstanceCache(t *testing.T) {
+	someGone := zapiRejected(zapiInstanceNotExist, errs.ZAPIInternalError)
+	allGone := errs.New(errs.ErrNoInstance, "For nfsv3 object, no instances were found to match the given query.", errs.WithErrorNum(errs.ZAPINoInstances))
+
+	assert.True(t, isStaleInstanceCache(someGone))
+	assert.True(t, isStaleInstanceCache(allGone))
+	assert.False(t, isStaleInstanceCache(zapiRejected("System busy", errs.ZAPIInternalError)))
+	assert.False(t, isStaleInstanceCache(zapiRejected(zapiInstanceNotExist, errs.ErrNumZAPISuspended)))
+	assert.False(t, isStaleInstanceCache(errs.New(errs.ErrConnection, "refused")))
+	assert.False(t, isStaleInstanceCache(errs.New(errs.ErrPermissionDenied, "Insufficient privileges", errs.WithErrorNum(errs.ZAPIPermissionDenied))))
 }
