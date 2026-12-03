@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"bytes"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -61,7 +60,6 @@ func newTestClient(t *testing.T, srv *httptest.Server, apiPath string) *Client {
 	return &Client{
 		client:   srv.Client(),
 		request:  req,
-		buffer:   new(bytes.Buffer),
 		Logger:   slog.Default(),
 		baseURL:  srv.URL + "/",
 		token:    "stale-token",
@@ -263,7 +261,6 @@ func TestInvokeExpiresCredentialScriptTokenOn401(t *testing.T) {
 	c := &Client{
 		client:   srv.Client(),
 		request:  req,
-		buffer:   new(bytes.Buffer),
 		Logger:   slog.Default(),
 		baseURL:  srv.URL + "/",
 		token:    "stale-token",
@@ -315,7 +312,6 @@ func TestInvokeReusesCachedTokenWithoutA401(t *testing.T) {
 	c := &Client{
 		client:   srv.Client(),
 		request:  req,
-		buffer:   new(bytes.Buffer),
 		Logger:   slog.Default(),
 		baseURL:  srv.URL + "/",
 		token:    "stale-token",
@@ -366,7 +362,7 @@ func TestDummyClientWithBaseURLOverridesURL(t *testing.T) {
 
 // gjson.ParseBytesNoCopy does not copy, so parsed values point into the response bytes.
 // That is only safe while every response is a fresh slice that nothing else writes to.
-// This test fails if the client ever pools or reuses response buffers, for example by reusing c.buffer.
+// This test fails if the client ever pools or reuses response buffers, for example through a sync.Pool.
 func TestGetGridRest_ReturnsFreshSlicePerRequest(t *testing.T) {
 	const body = `{"data":[{"name":"bucket1"}]}`
 
@@ -385,10 +381,8 @@ func TestGetGridRest_ReturnsFreshSlicePerRequest(t *testing.T) {
 	b, err := c.GetGridRest("org/containers")
 	assert.Nil(t, err)
 
-	// Overwrite the second response. If both responses shared memory, name would change.
-	for i := range b {
-		b[i] = 'x'
-	}
+	// Zero the second response. If both responses shared memory, name would change.
+	clear(b)
 
 	assert.Equal(t, name, "bucket1")
 	assert.Equal(t, string(a), body)

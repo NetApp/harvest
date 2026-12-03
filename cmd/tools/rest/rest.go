@@ -436,8 +436,7 @@ func FetchRestPerfDataStream(client *Client, metadata *collector.Metadata, href 
 			return fmt.Errorf("error making request %w", err)
 		}
 
-		// extract returned records since paginated records need to be merged into a single list
-		// response is a fresh slice per request and is never modified, see ParseBytesNoCopy
+		// GetRest/PostRest return a fresh, unmodified slice per request; see ParseBytesNoCopy.
 		output := gjson.ParseBytesNoCopy(response)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
@@ -472,7 +471,7 @@ func FetchPost(client *Client, metadata *collector.Metadata, endpoint string, bo
 		return nil, fmt.Errorf("error in POST request: %w", err)
 	}
 
-	output := gjson.ParseBytes(response)
+	output := gjson.ParseBytesNoCopy(response)
 	data := output.Get("output")
 	var results []gjson.Result
 
@@ -497,7 +496,6 @@ func FetchAllStream(client *Client, metadata *collector.Metadata, href string, p
 			return fmt.Errorf("error making request %w", err)
 		}
 
-		// response is a fresh slice per request and is never modified, see ParseBytesNoCopy
 		output := gjson.ParseBytesNoCopy(response)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
@@ -555,7 +553,6 @@ func fetchAll(client *Client, metadata *collector.Metadata, href string, records
 			return fmt.Errorf("error making request %w", err)
 		}
 
-		// response is a fresh slice per request and is never modified, see ParseBytesNoCopy
 		output := gjson.ParseBytesNoCopy(response)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
@@ -635,7 +632,7 @@ func fetchLimit(client *Client, metadata *collector.Metadata, href string, recor
 			return fmt.Errorf("error making request %w", err)
 		}
 
-		output := gjson.ParseBytes(getRest)
+		output := gjson.ParseBytesNoCopy(getRest)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
 		next := output.Get("_links.next.href")
@@ -685,7 +682,7 @@ func fetchAnalytics(client *Client, metadata *collector.Metadata, href string, r
 			return fmt.Errorf("error making request %w", err)
 		}
 
-		output := gjson.ParseBytes(getRest)
+		output := gjson.ParseBytesNoCopy(getRest)
 		data := output.Get("records")
 		numRecords := output.Get("num_records")
 		next := output.Get("_links.next.href")

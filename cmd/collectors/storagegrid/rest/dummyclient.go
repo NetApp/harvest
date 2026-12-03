@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"bytes"
 	"github.com/netapp/harvest/v2/pkg/collector"
 	"github.com/netapp/harvest/v2/pkg/conf"
 	"log/slog"
@@ -27,8 +26,6 @@ func NewDummyClient() *Client {
 
 	httpRequest, _ := http.NewRequest(http.MethodGet, "http://example.com", http.NoBody)
 
-	buffer := new(bytes.Buffer)
-
 	remote := conf.Remote{
 		Name:    "TestCluster",
 		UUID:    "TestUUID",
@@ -38,7 +35,6 @@ func NewDummyClient() *Client {
 	client := &Client{
 		client:  httpClient,
 		request: httpRequest,
-		buffer:  buffer,
 		Logger:  slog.Default(),
 		baseURL: "http://example.com",
 		Remote:  remote,
