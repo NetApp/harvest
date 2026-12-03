@@ -2393,7 +2393,7 @@
 <h2 id="poller">Poller<a class="headerlink" href="#poller" title="Permanent link">&para;</a></h2>
 <p>The poller is the resident daemon process that coordinates the collectors and exporters. There will be one poller per monitored cluster.</p>
 <h2 id="collectors">Collectors<a class="headerlink" href="#collectors" title="Permanent link">&para;</a></h2>
-<p>Collectors implement the necessary protocol required to speak to the cluster. Harvest ships with ZAPI, REST, EMS, and StorageGRID collectors. Collectors use a set of per-object template files to determine which metrics to collect.</p>
+<p>Collectors implement the necessary protocol required to speak to the cluster. Harvest ships with collectors for ONTAP, StorageGRID, E-Series, Cisco Nexus switches, and Arista switches. See the <code>collectors</code> entry in <a href="../configure-harvest-basic/#pollers">Pollers</a> for the full list of collector names. Collectors use a set of per-object template files to determine which metrics to collect.</p>
 <p><strong>More information:</strong></p>
 <ul>
 <li><a href="../configure-harvest-basic/#configuring-collectors">Configuring Collectors</a></li>
