@@ -772,12 +772,12 @@ func (r *RestPerf) PollData() (map[string]*matrix.Matrix, error) {
 		if err != nil {
 			// When requesting batches, ONTAP sometimes returns no instances for a batch.
 			// We need to continue requesting batches when that happens since subsequent batches may still have existing instances.
-			// We should not stop batch iteration on errs.ErrNoInstance.
-			if !errors.Is(err, errs.ErrNoInstance) {
-				return nil, err
+			if errors.Is(err, errs.ErrNoInstance) {
+				noInstanceErr = err
+				continue
 			}
-			noInstanceErr = err
-			continue
+			// Classify the error the same way as the counter and instance polls, e.g., a missing table stands by.
+			return r.handleError(err, href)
 		}
 	}
 
@@ -1662,15 +1662,17 @@ func (r *RestPerf) updateQosLabels(qos gjson.Result, instance *matrix.Instance) 
 }
 
 func (r *RestPerf) handleError(err error, href string) (map[string]*matrix.Matrix, error) {
-	if errs.IsRestErr(err, errs.TableNotFound) || errs.IsRestErr(err, errs.APINotFound) {
-		// the table or API does not exist. return ErrAPIRequestRejected so the task goes to stand-by
+	if errs.IsRestErr(err, errs.TableNotFound) {
+		// the counter table does not exist on this cluster, stand by
 		return nil, fmt.Errorf(
 			"polling href=[%s] err: %w",
 			collectors.TruncateURL(href),
-			errs.New(errs.ErrAPIRequestRejected, err.Error()),
+			errs.New(errs.ErrObjectNotAvailable, err.Error()),
 		)
 	}
-	return nil, fmt.Errorf("failed to fetch data. href=[%s] err: %w", collectors.TruncateURL(href), err)
+	// APINotFound falls through so handlePollError reports "API not found", matching the Rest collector.
+	// Keep the colon after "failed to fetch data" so Poller.truncateReason trims the reason label there.
+	return nil, fmt.Errorf("failed to fetch data: href=[%s] err: %w", collectors.TruncateURL(href), err)
 }
 
 func (r *RestPerf) InitSchedule() {

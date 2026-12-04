@@ -616,8 +616,6 @@ func (c *AbstractCollector) GetStatus() (uint8, string, string) {
 	return c.Status, Status[c.Status], c.Message
 }
 
-// SetStatus sets the current state of the collector to one
-// of the values defined by CollectorStatus
 // handlePollError decides how to reschedule a task whose poll failed and sets the collector status.
 // It returns the updated retry delay, in seconds, used when the target is unreachable.
 func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, taskTime time.Duration, retryDelay int) int {
@@ -679,13 +677,13 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 	// without this line a log that starts after the first attempt never says which collector it is.
 	case errors.Is(err, errs.ErrMetroClusterNotConfigured):
 		c.Schedule.SetStandByModeMax(task, 1*time.Hour)
-		c.SetStatus(1, errs.ErrNoInstance.Error())
+		c.SetStatus(1, errs.ErrMetroClusterNotConfigured.Error())
 		c.Logger.Info("MetroCluster is not configured, entering standby", slog.String("task", task.Name))
 
 	// The API does not exist on this ONTAP version, e.g., a template that falls back to an older cluster.
 	// This is not a collector failure, so stand by instead of entering the failed state.
 	case errs.IsRestErr(err, errs.APINotFound):
-		c.Schedule.SetStandByModeMax(task, 1*time.Hour)
+		standByHourly(c.Schedule, task)
 		c.SetStatus(1, errs.APINotFound.Name)
 		c.Logger.Info("API not found, entering standby", slogx.Err(err), slog.String("task", task.Name))
 
@@ -699,46 +697,44 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 
 	// Credentials were rejected, e.g., the password changed. Retrying at the normal poll interval
 	// produces many failed logins so back off and retry every 5 minutes.
+	// Reported as failed because the user must fix the credentials.
 	case errors.Is(err, errs.ErrAuthFailed):
 		c.Schedule.SetStandByMode(task, 5*time.Minute)
-		c.SetStatus(1, errs.ErrAuthFailed.Error())
+		c.SetStatus(2, errs.ErrAuthFailed.Error())
 		c.Logger.Error(
 			"auth failed, entering standby mode. Check the credentials for this poller",
 			slogx.Err(err),
 			slog.String("task", task.Name),
 		)
 
-	// not an error we are expecting, so enter failed or standby state
-	default:
-		switch {
-		case errors.Is(err, errs.ErrPermissionDenied):
-			standbyDelay := standByOnPermissionDenied(c.Schedule, task)
-			c.Logger.Error(
-				"Entering standby mode",
-				slogx.Err(err),
-				slog.String("task", task.Name),
-				slog.Int("retryDelaySecs", int(standbyDelay.Seconds())),
-			)
-		case errors.Is(err, errs.ErrAPIRequestRejected):
-			c.Schedule.SetStandByModeMax(task, 1*time.Hour)
-			// Log as info since these are not errors.
-			c.Logger.Info(
-				"Entering standby mode",
-				slogx.Err(err),
-				slog.String("task", task.Name),
-			)
-		default:
-			attrs := append([]any{
-				slogx.Err(err),
-				slog.String("task", task.Name),
-				slog.Int64("elapsedMs", taskTime.Milliseconds()),
-			}, pollErrorAttrs(err)...)
-			c.Logger.Error("poll failed", attrs...)
-		}
+	// Missing ONTAP role or privilege. The user must fix the role, so report failed.
+	case errors.Is(err, errs.ErrPermissionDenied):
+		standbyDelay := standByHourly(c.Schedule, task)
+		c.SetStatus(2, errs.ErrPermissionDenied.Error())
+		c.Logger.Error(
+			"permission denied, entering standby mode. Check the role for this poller",
+			slogx.Err(err),
+			slog.String("task", task.Name),
+			slog.Int("retryDelaySecs", int(standbyDelay.Seconds())),
+		)
 
-		var herr errs.HarvestError
+	// Object not used on this cluster, e.g., fcvi without MetroCluster FC. Nothing to fix, so stand by.
+	case errors.Is(err, errs.ErrObjectNotAvailable):
+		standByHourly(c.Schedule, task)
+		c.SetStatus(1, errs.ErrObjectNotAvailable.Error())
+		c.Logger.Info("object not available on cluster, entering standby", slogx.Err(err), slog.String("task", task.Name))
+
+	// Unknown error, including unrecognized API rejections: report failed and retry at the normal interval.
+	default:
+		attrs := append([]any{
+			slogx.Err(err),
+			slog.String("task", task.Name),
+			slog.Int64("elapsedMs", taskTime.Milliseconds()),
+		}, pollErrorAttrs(err)...)
+		c.Logger.Error("poll failed", attrs...)
+
 		errMsg := err.Error()
-		if ok := errors.As(err, &herr); ok {
+		if herr, ok := errors.AsType[errs.HarvestError](err); ok && herr.Inner != nil {
 			errMsg = herr.Inner.Error()
 		}
 
@@ -747,6 +743,8 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 	return retryDelay
 }
 
+// SetStatus sets the current state of the collector to one
+// of the values defined by CollectorStatus
 func (c *AbstractCollector) SetStatus(status uint8, msg string) {
 	if status >= uint8(len(Status)) {
 		panic("invalid status code " + strconv.FormatUint(uint64(status), 10))

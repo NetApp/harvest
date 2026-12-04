@@ -34,11 +34,16 @@ const (
 	ErrTemplateNotSupported        = harvestError("template not supported")
 	ErrMissingMetric               = harvestError("missing metric")
 	ErrNoTemplateMatch             = harvestError("no template matches")
+	ErrObjectNotAvailable          = harvestError("object not available on cluster")
 )
 
 const (
 	ErrNumZAPISuspended  = "61253"
 	ZAPIPermissionDenied = "13003"
+	ZAPIInternalError    = "13001"
+	ZAPIAPINotFound      = "13005"
+	ZAPIInvalidOperation = "13114"
+	ZAPINoInstances      = "61110"
 )
 
 type HarvestError struct {
