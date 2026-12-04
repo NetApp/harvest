@@ -41,6 +41,8 @@ const (
 	ErrNumZAPISuspended  = "61253"
 	ZAPIPermissionDenied = "13003"
 	ZAPIInternalError    = "13001"
+	ZAPIAPINotFound      = "13005"
+	ZAPIInvalidOperation = "13114"
 	ZAPINoInstances      = "61110"
 )
 

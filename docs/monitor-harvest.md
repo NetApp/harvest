@@ -24,7 +24,7 @@ Here's a high-level summary of the metadata metrics Harvest publishes with detai
 | metadata_collector_poll_time   | amount of time it took for the poll to finish                                                                                                                                                                 | microseconds |
 | metadata_collector_task_time   | amount of time it took for each collector's subtasks to complete                                                                                                                                              | microseconds |
 | metadata_component_count       | number of metrics collected for each object                                                                                                                                                                   | scalar       |
-| metadata_component_status      | status of the collector - 0 means running, 1 means standby, 2 means failed. Standby needs no action; failed needs action. See below.                                                                          | enum         |
+| metadata_component_status      | status of the collector - 0 means running, 1 means standby, 2 means failed. Standby usually needs no action; failed needs action. See below.                                                                  | enum         |
 | metadata_exporter_count        | number of metrics and labels exported                                                                                                                                                                         | scalar       |
 | metadata_exporter_time         | amount of time it took to render, export, and serve exported data                                                                                                                                             | microseconds |
 | metadata_target_goroutines     | number of goroutines that exist within the poller                                                                                                                                                             | scalar       |
@@ -64,8 +64,10 @@ The `metadata_component_status` value and the `reason` label together tell you w
 - `0` (running): the last poll succeeded.
 - `1` (standby): Harvest paused the collector and will retry later. Usually no action is needed. Examples:
   - `reason="no instances"`: the object exists, but there are no instances to collect.
-  - `reason="object not available on cluster"`: the object is not used or not available on this cluster, for example FCVI without MetroCluster FC, or a counter table this ONTAP version doesn't have.
+  - `reason="object not available on cluster"`: the object is not used or not available on this cluster, for example FCVI without MetroCluster FC, a counter table or ZAPI this ONTAP version doesn't have, or FRU on a platform that doesn't support it, such as a vsim.
+  - `reason="API not found"`: the REST API doesn't exist on this ONTAP version, for example a template for a newer release.
   - `reason="MetroCluster is not configured in cluster"`: MetroCluster is not set up on this cluster.
+  - A misspelled `query` in a custom template also shows one of these reasons, and then action is needed. A misspelled ZAPI name in a Zapi template, object name in a ZapiPerf template, or counter table in a RestPerf template shows `object not available on cluster`. A misspelled REST API path in a Rest template shows `API not found`. If you wrote or changed the template, check its `query` and the poller log for ONTAP's message.
 - `2` (failed): action is needed, or the poll failed for an unexpected reason. Examples:
   - `reason="auth failed"`: the credentials for this poller were rejected.
   - `reason="Permission denied"`: the ONTAP role for this poller doesn't have the required privilege.
