@@ -141,12 +141,36 @@ func visitDashboard(dirs []string, metricsPanelMap map[string]tools.PanelData, e
 	}
 }
 
+// dashboardSlug approximates Grafana's URL slug for a dashboard title.
+// "&" becomes "and", and each run of other characters that are not a-z or 0-9 becomes
+// a single "-", with no leading or trailing "-".
+// Grafana finds a dashboard by its UID and ignores the slug, so a slug that differs
+// from Grafana's changes only the URL shown, not where the link goes.
+func dashboardSlug(title string) string {
+	s := strings.ToLower(strings.Replace(title, ": ", "3a-", 1))
+	s = strings.ReplaceAll(s, "&", "and")
+	var b strings.Builder
+	pendingDash := false
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			if pendingDash && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			pendingDash = false
+			b.WriteRune(r)
+			continue
+		}
+		pendingDash = true
+	}
+	return b.String()
+}
+
 func visitExpressions(data []byte, metricsPanelMap map[string]tools.PanelData) {
 	// collect all expressions
 	expressions := make([]grafana.ExprP, 0)
 	dashboard := gjson.GetBytes(data, "title").String()
 	uid := gjson.GetBytes(data, "uid").String()
-	link := "d/" + uid + "/" + strings.ToLower(strings.Replace(dashboard, ": ", "3a-", 1)) + "?orgId=1&viewPanel="
+	link := "d/" + uid + "/" + dashboardSlug(dashboard) + "?orgId=1&viewPanel="
 	gjson.GetBytes(data, "panels").ForEach(func(key, value gjson.Result) bool {
 		grafana.DoTarget("", "", key, value, func(path string, expr string, kind string, id string, title string, rowTitle string) {
 			expressions = append(expressions, grafana.NewExpr(path, expr, kind, id, title, rowTitle))

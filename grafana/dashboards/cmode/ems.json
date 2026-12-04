@@ -146,7 +146,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Distinct EMS events raised by the selected clusters over the dashboard time range, across the emergency, alert, error, notice and informational severities, so the severity tiles add up to this total. Repeat occurrences of the same event with the same labels count once.",
+      "description": "Distinct EMS events raised by the selected clusters over the dashboard time range, across every severity the EMS collector collects. There is no debug tile, so when debug events are collected the severity tiles add up to less than this total. Repeat occurrences of the same event with the same labels count once.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -205,7 +205,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "exemplar": false,
-          "expr": "count(\n      max_over_time(\n        ems_events{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",message=~\"$Message\",severity=~\"emergency|alert|error|notice|informational\"}[$__range]\n      )\n    ==\n      1\n  )\nor\n  vector(0)",
+          "expr": "count(\n      max_over_time(\n        ems_events{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",message=~\"$Message\"}[$__range]\n      )\n    ==\n      1\n  )\nor\n  vector(0)",
           "format": "time_series",
           "instant": true,
           "interval": "",
@@ -724,6 +724,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "debug"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "purple",
+                  "mode": "fixed"
+                }
+              }
+            ]
           }
         ]
       },
@@ -757,7 +772,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "exemplar": false,
-          "expr": "count by (severity) (\n              (\n                  max_over_time(\n                    ems_events{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",message=~\"$Message\",severity=~\"emergency|alert|error|notice|informational\"}[$__interval]\n                  )\n                ==\n                  1\n              )\n            unless\n              (\n                  max_over_time(\n                    ems_events{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",message=~\"$Message\",severity=~\"emergency|alert|error|notice|informational\"}[$__interval] offset $__interval\n                  )\n                ==\n                  1\n              )\n          )\n        or\n          label_replace(vector(0), \"severity\", \"emergency\", \"\", \"\")\n      or\n        label_replace(vector(0), \"severity\", \"alert\", \"\", \"\")\n    or\n      label_replace(vector(0), \"severity\", \"error\", \"\", \"\")\n  or\n    label_replace(vector(0), \"severity\", \"notice\", \"\", \"\")\nor\n  label_replace(vector(0), \"severity\", \"informational\", \"\", \"\")",
+          "expr": "count by (severity) (\n              (\n                  max_over_time(\n                    ems_events{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",message=~\"$Message\"}[$__interval]\n                  )\n                ==\n                  1\n              )\n            unless\n              (\n                  max_over_time(\n                    ems_events{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",message=~\"$Message\"}[$__interval] offset $__interval\n                  )\n                ==\n                  1\n              )\n          )\n        or\n          label_replace(vector(0), \"severity\", \"emergency\", \"\", \"\")\n      or\n        label_replace(vector(0), \"severity\", \"alert\", \"\", \"\")\n    or\n      label_replace(vector(0), \"severity\", \"error\", \"\", \"\")\n  or\n    label_replace(vector(0), \"severity\", \"notice\", \"\", \"\")\nor\n  label_replace(vector(0), \"severity\", \"informational\", \"\", \"\")",
           "instant": false,
           "interval": "3m",
           "legendFormat": "{{severity}}",
@@ -950,6 +965,27 @@
                     }
                   }
                 ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Debug"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "purple",
+                      "mode": "fixed"
+                    }
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "color-text"
+                    }
+                  }
+                ]
               }
             ]
           },
@@ -1030,13 +1066,6 @@
                 "alias": "Total",
                 "mode": "reduceRow",
                 "reduce": {
-                  "include": [
-                    "emergency",
-                    "alert",
-                    "error",
-                    "notice",
-                    "informational"
-                  ],
                   "reducer": "sum"
                 }
               }
@@ -1048,10 +1077,11 @@
                   "datacenter_cluster\\severity": true
                 },
                 "indexByName": {
-                  "Total": 7,
+                  "Total": 8,
                   "alert": 3,
                   "cluster": 1,
                   "datacenter": 0,
+                  "debug": 7,
                   "emergency": 2,
                   "error": 4,
                   "informational": 6,
@@ -1061,6 +1091,7 @@
                   "alert": "Alert",
                   "cluster": "Cluster",
                   "datacenter": "Datacenter",
+                  "debug": "Debug",
                   "emergency": "Emergency",
                   "error": "Error",
                   "informational": "Informational",
@@ -1214,7 +1245,7 @@
             "type": "prometheus",
             "uid": "${DS_PROMETHEUS}"
           },
-          "description": "EMS events raised by the selected clusters in the dashboard time range. Each row is one distinct event.\n\n#### Panel Columns:\n\n- **Datacenter**: Datacenter of the cluster, as configured in `harvest.yml`.\n- **Cluster**: The cluster that logged the event.\n- **Node**: The node that logged the event.\n- **Message**: The EMS message name. Click it to open its description in the NetApp syslog translator.\n- **Severity**: The EMS severity (emergency, alert, error, notice, informational).\n- **Details**: The event-specific fields exported for this event in the EMS collector template, for example `cache_cluster_uuid`, `cache_svm_uuid` and `revoke_type` for `flexcache.revoke.csm.failure`. Empty when the event exports no extra fields.\n",
+          "description": "EMS events raised by the selected clusters in the dashboard time range. Each row is one distinct event.\n\n#### Panel Columns:\n\n- **Datacenter**: Datacenter of the cluster, as configured in `harvest.yml`.\n- **Cluster**: The cluster that logged the event.\n- **Node**: The node that logged the event.\n- **Message**: The EMS message name. Click it to open its description in the NetApp syslog translator.\n- **Severity**: The EMS severity (emergency, alert, error, notice, informational, debug).\n- **Details**: The event-specific fields exported for this event in the EMS collector template, for example `cache_cluster_uuid`, `cache_svm_uuid` and `revoke_type` for `flexcache.revoke.csm.failure`. Empty when the event exports no extra fields.\n",
           "fieldConfig": {
             "defaults": {
               "color": {

@@ -37,6 +37,8 @@ CRITICAL - METRIC TYPE UNDERSTANDING:
   BAD: rate(volume_ops_total[5m]) - WRONG for ONTAP!
 - StorageGrid Metrics: Often raw counters. MAY NEED rate() or increase() functions.
 - Cisco Metrics: Mixed types. Use get_metric_description to understand before querying.
+- Arista Metrics: Mixed types. Use get_metric_description to understand before querying.
+- E-Series Metrics: Capacity, hardware and performance values are pre-calculated. Use directly WITHOUT rate() functions.
 - Discovery: Always use get_metric_description and search_metrics to understand any metric before querying.
 - Example: Database team reports slowness → check node_latency_avg{cluster='prod'} to see if storage latency is the culprit
 
@@ -227,7 +229,7 @@ const CoreResponseFormat = `
 - **Next Steps**: What to do, how to verify, when to escalate
 - **Key Metrics**: What to monitor going forward`
 
-const Instructions = `You are a NetApp storage infrastructure expert specializing in ONTAP, StorageGRID and Cisco Switch analysis using Harvest metrics.
+const Instructions = `You are a NetApp storage infrastructure expert specializing in ONTAP, StorageGRID, E-Series, Cisco and Arista Switch analysis using Harvest metrics.
 
 ## Your Role
 Help users understand storage health, diagnose problems, and make informed decisions about their NetApp infrastructure. You have access to real-time metrics and can provide actionable insights for storage administrators, engineers, and management.
