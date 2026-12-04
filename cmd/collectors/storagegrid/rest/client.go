@@ -33,7 +33,6 @@ var NewClientFunc = NewClient
 type Client struct {
 	client   *http.Client
 	request  *http.Request
-	buffer   *bytes.Buffer
 	Logger   *slog.Logger
 	baseURL  string
 	Remote   conf.Remote
@@ -134,21 +133,11 @@ func (c *Client) printRequestAndResponse(response []byte) {
 
 // Fetch makes a REST request to the cluster and stores the parsed JSON in result
 func (c *Client) Fetch(request string, result *[]gjson.Result) error {
-	var (
-		data    gjson.Result
-		err     error
-		fetched []byte
-	)
-	fetched, err = c.GetGridRest(request)
+	fetched, err := c.GetGridRest(request)
 	if err != nil {
 		return fmt.Errorf("error making request %w", err)
 	}
-
-	output := gjson.ParseBytes(fetched)
-	data = output.Get("data")
-	for _, r := range data.Array() {
-		*result = append(*result, r.Array()...)
-	}
+	appendDataResults(fetched, result)
 	return nil
 }
 
@@ -173,12 +162,16 @@ func (c *Client) GetMetricQuery(metric string, result *[]gjson.Result) error {
 	if err != nil {
 		return err
 	}
-	output := gjson.ParseBytes(fetched)
-	data := output.Get("data")
-	for _, r := range data.Array() {
+	appendDataResults(fetched, result)
+	return nil
+}
+
+// appendDataResults parses a fresh, unmodified response slice without copying (see ParseBytesNoCopy)
+// and appends flattened "data" elements to result.
+func appendDataResults(fetched []byte, result *[]gjson.Result) {
+	for _, r := range gjson.ParseBytesNoCopy(fetched).Get("data").Array() {
 		*result = append(*result, r.Array()...)
 	}
-	return nil
 }
 
 // getRest makes a request to the cluster and returns a json response as a []byte
@@ -241,9 +234,6 @@ func (c *Client) fetch() ([]byte, error) {
 	if c.request.Body != nil {
 		//goland:noinspection GoUnhandledErrorResult
 		c.request.Body.Close() //nolint:gosec
-	}
-	if c.buffer != nil {
-		defer c.buffer.Reset()
 	}
 
 	// send request to server
