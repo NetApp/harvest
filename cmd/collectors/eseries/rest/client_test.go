@@ -50,10 +50,8 @@ func TestGetRaw_ReturnsFreshSlicePerRequest(t *testing.T) {
 	_, b, err := client.GetRaw("devmgr/v2/storage-systems/1/volumes")
 	assert.Nil(t, err)
 
-	// Overwrite the second response. If both responses shared memory, label would change.
-	for i := range b {
-		b[i] = 'x'
-	}
+	// Zero the second response. If both responses shared memory, label would change.
+	clear(b)
 
 	assert.Equal(t, label, "vol1")
 	assert.Equal(t, string(a), body)

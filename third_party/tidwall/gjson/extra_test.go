@@ -1,37 +1,25 @@
 package gjson
 
 import (
+	"bytes"
 	"testing"
 	"unsafe"
+
+	"github.com/netapp/harvest/v2/assert"
 )
 
 // ParseBytesNoCopy must not copy its input, while ParseBytes and ClonedString must copy.
 func TestParseBytesNoCopy_DoesNotCopy(t *testing.T) {
 	b := []byte(`{"records":[{"name":"vol1"}],"num_records":1}`)
+	valPtr := &b[bytes.Index(b, []byte("vol1"))]
 	name := ParseBytesNoCopy(b).Get("records.0.name")
 
-	start := uintptr(unsafe.Pointer(unsafe.SliceData(b)))
-	inInput := func(s string) bool {
-		p := uintptr(unsafe.Pointer(unsafe.StringData(s)))
-		return p >= start && p < start+uintptr(len(b))
-	}
-
-	if !inInput(name.String()) {
-		t.Error("ParseBytesNoCopy should not copy its input")
-	}
-	if inInput(name.ClonedString()) {
-		t.Error("ClonedString should copy")
-	}
-	if inInput(ParseBytes(b).Get("records.0.name").String()) {
-		t.Error("ParseBytes should copy its input")
-	}
+	assert.True(t, unsafe.StringData(name.String()) == valPtr)
+	assert.False(t, unsafe.StringData(name.ClonedString()) == valPtr)
+	assert.False(t, unsafe.StringData(ParseBytes(b).Get("records.0.name").String()) == valPtr)
 }
 
 func TestParseBytesNoCopy_NilAndEmpty(t *testing.T) {
-	if ParseBytesNoCopy(nil).Exists() {
-		t.Error("nil input should not exist")
-	}
-	if ParseBytesNoCopy([]byte{}).Exists() {
-		t.Error("empty input should not exist")
-	}
+	assert.False(t, ParseBytesNoCopy(nil).Exists())
+	assert.False(t, ParseBytesNoCopy([]byte{}).Exists())
 }
