@@ -844,3 +844,91 @@ func TestHandleErrorPassesThroughPlainError(t *testing.T) {
 	assert.True(t, strings.Contains(err.Error(), "failed to fetch data"))
 	assert.True(t, strings.Contains(err.Error(), "connection refused"))
 }
+
+func TestSecurityTLSLabels(t *testing.T) {
+	r := newRest("Security", "security.yaml", "../../../conf")
+
+	tests := []struct {
+		name         string
+		tls          string
+		wantCiphers  string
+		wantVersions string
+	}{
+		{
+			name: "multiple values",
+			tls: `,"tls":{
+                "cipher_suites":["TLS_AES_256_GCM_SHA384","TLS_AES_128_GCM_SHA256"],
+                "protocol_versions":["TLSv1.3","TLSv1.2"]
+            }`,
+			wantCiphers:  "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384",
+			wantVersions: "TLSv1.2,TLSv1.3",
+		},
+		{
+			name: "configuration changed",
+			tls: `,"tls":{
+                "cipher_suites":["TLS_AES_128_GCM_SHA256"],
+                "protocol_versions":["TLSv1.3"]
+            }`,
+			wantCiphers:  "TLS_AES_128_GCM_SHA256",
+			wantVersions: "TLSv1.3",
+		},
+		{
+			name: "empty arrays",
+			tls: `,"tls":{
+                "cipher_suites":[],
+                "protocol_versions":[]
+            }`,
+		},
+		{
+			name: "configuration restored",
+			tls: `,"tls":{
+                "cipher_suites":["TLS_AES_256_GCM_SHA384"],
+                "protocol_versions":["TLSv1.2"]
+            }`,
+			wantCiphers:  "TLS_AES_256_GCM_SHA384",
+			wantVersions: "TLSv1.2",
+		},
+		{
+			name: "missing cipher suites",
+			tls: `,"tls":{
+                "protocol_versions":["TLSv1.3"]
+            }`,
+			wantVersions: "TLSv1.3",
+		},
+		{
+			name: "missing TLS fields",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := gjson.Parse(`[
+                {
+                    "fips":{"enabled":true},
+                    "management_protocols":{
+                        "rsh_enabled":false,
+                        "telnet_enabled":false
+                    }` + tt.tls + `
+                }
+            ]`).Array()
+
+			_, _ = r.pollData(data, set.New(), set.New())
+
+			instances := r.Matrix[r.Object].GetInstances()
+			if len(instances) != 1 {
+				t.Fatalf("expected one security instance, got %d", len(instances))
+			}
+
+			for _, instance := range instances {
+				labels := instance.GetLabels()
+
+				assert.Equal(t, "true", labels["fips_enabled"])
+				assert.Equal(t, "false", labels["rsh_enabled"])
+				assert.Equal(t, "false", labels["telnet_enabled"])
+
+				assert.Equal(t, tt.wantCiphers, labels["tls_ciphers"])
+				assert.Equal(t, tt.wantVersions, labels["tls_versions"])
+			}
+		})
+	}
+}
