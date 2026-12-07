@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -843,4 +844,199 @@ func TestHandleErrorPassesThroughPlainError(t *testing.T) {
 	assert.NotNil(t, err)
 	assert.True(t, strings.Contains(err.Error(), "failed to fetch data"))
 	assert.True(t, strings.Contains(err.Error(), "connection refused"))
+}
+
+func TestVolumeExportPolicyLabels(t *testing.T) {
+	for _, version := range []string{"9.12.0", "9.14.0"} {
+		t.Run(version, func(t *testing.T) {
+			// Exercise the production template using the existing
+			// test collector configuration and version selection.
+			confPath := t.TempDir()
+			if err := os.CopyFS(confPath, os.DirFS("testdata/conf")); err != nil {
+				t.Fatal(err)
+			}
+
+			source := filepath.Join("..", "..", "..", "conf", "rest", version, "volume.yaml")
+			template, err := os.ReadFile(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			root, err := os.OpenRoot(confPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := root.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			if err := root.WriteFile("rest/9.12.1/volume.yaml", template, 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			r := newRest("Volume", "volume.yaml", confPath)
+
+			assert.Equal(t, "api/private/cli/volume", r.Prop.Query)
+			assert.Equal(t, "export_policy", r.Prop.InstanceLabels["policy"])
+			assert.True(t, slices.Contains(r.Fields(r.Prop), "policy"))
+
+			// Ensure the policy is an exported instance label.
+			exportOptions := r.Params.GetChildS("export_options")
+			if exportOptions == nil {
+				t.Fatal("missing export_options")
+			}
+			instanceLabels := exportOptions.GetChildS("instance_labels")
+			if instanceLabels == nil {
+				t.Fatal("missing instance_labels")
+			}
+
+			exported := false
+			for _, label := range instanceLabels.GetChildren() {
+				if label.GetContentS() == "export_policy" {
+					exported = true
+					break
+				}
+			}
+			assert.True(t, exported)
+
+			// Distinguish the two production template versions.
+			assert.Equal(t, version == "9.14.0",
+				slices.Contains(r.Fields(r.Prop), "virtual_used"))
+
+			tests := []struct {
+				name       string
+				policy     string
+				wantPolicy string
+			}{
+				{
+					name:       "default policy",
+					policy:     `,"policy":"default"`,
+					wantPolicy: "default",
+				},
+				{
+					name:       "custom policy",
+					policy:     `,"policy":"nfs_restricted"`,
+					wantPolicy: "nfs_restricted",
+				},
+				{
+					name:       "configuration changed",
+					policy:     `,"policy":"nfs_read_only"`,
+					wantPolicy: "nfs_read_only",
+				},
+				{
+					name:   "empty policy",
+					policy: `,"policy":""`,
+				},
+				{
+					name:       "configuration restored",
+					policy:     `,"policy":"nfs_restricted"`,
+					wantPolicy: "nfs_restricted",
+				},
+				{
+					name: "missing policy",
+				},
+				{
+					name:       "policy restored after omission",
+					policy:     `,"policy":"nfs_restricted"`,
+					wantPolicy: "nfs_restricted",
+				},
+				{
+					name:   "null policy",
+					policy: `,"policy":null`,
+				},
+				{
+					name:       "explicit none policy",
+					policy:     `,"policy":"none"`,
+					wantPolicy: "none",
+				},
+			}
+
+			// Reuse the same collector across successive polls to
+			// verify that previous configuration values do not persist.
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					data := gjson.Parse(`[
+						{
+							"volume":"vol1",
+							"vserver":"svm1",
+							"state":"online",
+							"snapshot_policy":"default",
+							"junction_path":"/vol1",
+							"volume_style_extended":"flexvol",
+							"size":1048576` + tt.policy + `
+						},
+						{
+							"volume":"vol1",
+							"vserver":"svm2",
+							"state":"online",
+							"snapshot_policy":"default",
+							"junction_path":"/vol1",
+							"volume_style_extended":"flexvol",
+							"size":2097152,
+							"policy":"default"
+						}
+					]`).Array()
+
+					mat := r.Matrix[r.Object]
+					mat.Reset()
+
+					oldInstances := set.New()
+					for key := range mat.GetInstances() {
+						oldInstances.Add(key)
+					}
+
+					count, parseD := r.pollData(data, oldInstances, set.New())
+					r.postPollData(0, parseD, count, oldInstances)
+
+					instances := mat.GetInstances()
+					if len(instances) != 2 {
+						t.Fatalf("expected two volume instances, got %d", len(instances))
+					}
+
+					seenSVMs := make(map[string]bool)
+
+					for _, instance := range instances {
+						labels := instance.GetLabels()
+						svm := labels["svm"]
+
+						assert.Equal(t, "vol1", labels["volume"])
+						assert.Equal(t, "online", labels["state"])
+						assert.Equal(t, "default", labels["snapshot_policy"])
+						assert.Equal(t, "/vol1", labels["junction_path"])
+						assert.Equal(t, "flexvol", labels["style"])
+
+						metric := mat.GetMetric("size")
+						if metric == nil {
+							t.Fatal("existing size metric missing")
+						}
+
+						size, valid := metric.GetValueFloat64(instance)
+						assert.True(t, valid)
+
+						switch svm {
+						case "svm1":
+							assert.Equal(t, tt.wantPolicy, labels["export_policy"])
+							assert.Equal(t, float64(1048576), size)
+
+							if tt.policy == "" {
+								_, exists := labels["export_policy"]
+								assert.False(t, exists)
+							}
+						case "svm2":
+							assert.Equal(t, "default", labels["export_policy"])
+							assert.Equal(t, float64(2097152), size)
+						default:
+							t.Fatalf("unexpected SVM: %q", svm)
+						}
+
+						seenSVMs[svm] = true
+					}
+
+					assert.True(t, seenSVMs["svm1"])
+					assert.True(t, seenSVMs["svm2"])
+				})
+			}
+		})
+	}
 }
