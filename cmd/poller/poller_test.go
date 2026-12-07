@@ -1127,3 +1127,38 @@ func TestPingTargetForms(t *testing.T) {
 		})
 	}
 }
+
+func TestAppendModelTemplates(t *testing.T) {
+	customTemplates := []string{"my_custom.yaml"}
+	defaultCopy := []string{"default.yaml", "custom.yaml"}
+
+	input := []conf.Collector{
+		{Name: "CiscoRest", Templates: conf.DefaultTemplates},
+		{Name: "Rest", Templates: &defaultCopy},
+		{Name: "RestPerf", Templates: &customTemplates},
+		{Name: "Simple", Templates: nil},
+	}
+
+	gotMDS := appendModelTemplates(input, conf.MDS)
+	wantMDS := []conf.Collector{
+		{Name: "CiscoRest", Templates: &[]string{"default.yaml", "custom.yaml", "mds/default.yaml", "mds/custom.yaml"}},
+		{Name: "Rest", Templates: &[]string{"default.yaml", "custom.yaml", "mds/default.yaml", "mds/custom.yaml"}},
+		{Name: "RestPerf", Templates: &[]string{"my_custom.yaml"}},
+		{Name: "Simple", Templates: nil},
+	}
+	assert.Equal(t, cmp.Diff(wantMDS, gotMDS), "")
+
+	gotASAr2 := appendModelTemplates(input[:1], conf.ASAr2)
+	wantASAr2 := []conf.Collector{
+		{Name: "CiscoRest", Templates: &[]string{"default.yaml", "custom.yaml", "asar2/default.yaml", "asar2/custom.yaml"}},
+	}
+	assert.Equal(t, cmp.Diff(wantASAr2, gotASAr2), "")
+
+	// Must not mutate shared conf.DefaultTemplates or the caller's input slice
+	assert.Equal(t, *conf.DefaultTemplates, []string{"default.yaml", "custom.yaml"})
+	assert.Equal(t, *input[0].Templates, []string{"default.yaml", "custom.yaml"})
+	assert.Equal(t, defaultCopy, []string{"default.yaml", "custom.yaml"})
+
+	// Empty / nil input
+	assert.Equal(t, len(appendModelTemplates(nil, conf.MDS)), 0)
+}

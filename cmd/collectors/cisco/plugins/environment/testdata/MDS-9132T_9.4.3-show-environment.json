@@ -1,0 +1,165 @@
+{
+  "powersup": {
+    "voltage_level": 12,
+    "TABLE_ps_info": {
+      "ROW_ps_info": [
+        {
+          "psnum": 1,
+          "model": "DS-CAC-650W-E",
+          "watts": "650.00",
+          "amps": "54.00",
+          "status": "Ok"
+        },
+        {
+          "psnum": 2,
+          "model": "DS-CAC-650W-E",
+          "watts": "650.00",
+          "amps": "54.00",
+          "status": "Ok"
+        }
+      ]
+    },
+    "TABLE_mod_pow_info": {
+      "ROW_mod_pow_info": {
+        "num": "1",
+        "model": "DS-C9132T-K9-SUP",
+        "watts_requested": "350.00",
+        "amps_requested": "29.00",
+        "watts_allocated": "350.00",
+        "amps_allocated": "29.00",
+        "modstatus": "Powered-Up"
+      }
+    },
+    "power_summary": {
+      "redundancy_mode": "Redundant",
+      "redundancy_oper_mode": "Redundant",
+      "tot_pow_capacity": "650.00 W",
+      "reserve_sup": "350.00 W",
+      "available_pow": "300.00 W"
+    }
+  },
+  "TABLE_clock_info": {
+    "ROW_clock_info": {
+      "name": "A",
+      "model": "Clock Module",
+      "hw_ver": "--",
+      "status": "NotSupported",
+      "act_standby": "None"
+    }
+  },
+  "fandetails": {
+    "TABLE_faninfo": {
+      "ROW_faninfo": [
+        {
+          "fanname": "ChassisFan1",
+          "fanmodel": "FAN Module 1",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "7190  -  5367"
+        },
+        {
+          "fanname": "ChassisFan2",
+          "fanmodel": "FAN Module 2",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "7267  -  5357"
+        },
+        {
+          "fanname": "ChassisFan3",
+          "fanmodel": "FAN Module 3",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "7248  -  5351"
+        },
+        {
+          "fanname": "ChassisFan4",
+          "fanmodel": "FAN Module 4",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "7238  -  5373"
+        },
+        {
+          "fanname": "Fan_in_PS1",
+          "fanmodel": "--",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "--"
+        },
+        {
+          "fanname": "Fan_in_PS2",
+          "fanmodel": "--",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "--"
+        }
+      ]
+    },
+    "fan_filter_status": "NotSupported"
+  },
+  "TABLE_temp_info": {
+    "ROW_temp_info": [
+      {
+        "mod": "1",
+        "sensor": "Intake1  (s1)",
+        "major_thres": "60",
+        "minor_thres": "45",
+        "cur_temp": "24",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "Intake2  (s2)",
+        "major_thres": "60",
+        "minor_thres": "45",
+        "cur_temp": "28",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "Outlet1  (s3)",
+        "major_thres": "70",
+        "minor_thres": "55",
+        "cur_temp": "29",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "Outlet2  (s4)",
+        "major_thres": "70",
+        "minor_thres": "55",
+        "cur_temp": "28",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "AXE35  (s5)",
+        "major_thres": "125",
+        "minor_thres": "105",
+        "cur_temp": "38",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "IOSlice0 (s6)",
+        "major_thres": "125",
+        "minor_thres": "115",
+        "cur_temp": "36",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "CPU      (s7)",
+        "major_thres": "85",
+        "minor_thres": "80",
+        "cur_temp": "32",
+        "alarm_status": "Ok"
+      }
+    ]
+  }
+}

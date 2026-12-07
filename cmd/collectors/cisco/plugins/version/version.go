@@ -1,12 +1,14 @@
 package version
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/rest"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
 	"github.com/netapp/harvest/v2/pkg/collector"
 	"github.com/netapp/harvest/v2/pkg/conf"
 	"github.com/netapp/harvest/v2/pkg/matrix"
+	"github.com/netapp/harvest/v2/pkg/slogx"
 	"github.com/netapp/harvest/v2/third_party/tidwall/gjson"
 	"log/slog"
 	"strings"
@@ -73,35 +75,54 @@ func (v *Version) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *col
 
 	data.Reset()
 
-	command := v.ParentParams.GetChildContentS("query")
-	output, err := v.client.CLIShow(command)
-
-	if err != nil {
-		return nil, nil, fmt.Errorf("failed to fetch data: %w", err)
+	// The query names show version and, optionally, the banner, e.g. "show version ; show banner motd".
+	// Each is sent on its own. The banner only supplies the RCF labels, so a switch that rejects or
+	// fails it still reports its version and uptime.
+	query := v.ParentParams.GetChildContentS("query")
+	commands := rest.SplitCommands(query)
+	if len(commands) == 0 || len(commands) > 2 {
+		return nil, nil, fmt.Errorf("expected 1 or 2 commands in query %q, got %d", query, len(commands))
 	}
 
-	v.parseVersionAndBanner(output, v.matrix)
+	versionBody, err := v.fetch(commands[0])
+	if err != nil {
+		// Return the metadata too, so the poller records the request
+		return nil, v.client.Metadata, fmt.Errorf("failed to fetch data: %w", err)
+	}
 
-	v.client.Metadata.NumCalls.Store(1)
-	v.client.Metadata.BytesRx.Store(uint64(len(output.Raw)))
+	var bannerBody gjson.Result
+	if len(commands) == 2 {
+		if bannerBody, err = v.fetch(commands[1]); err != nil {
+			v.SLogger.Warn("Failed to fetch the banner; exporting the version without RCF labels",
+				slog.String("command", commands[1]), slogx.Err(err))
+		}
+	}
+
+	v.parseVersionAndBanner(versionBody, bannerBody, v.matrix)
+
 	v.client.Metadata.PluginInstances.Store(uint64(len(v.matrix.GetInstances())))
 
 	return []*matrix.Matrix{v.matrix}, v.client.Metadata, nil
 }
 
-func (v *Version) parseVersionAndBanner(output gjson.Result, versionMat *matrix.Matrix) {
+// fetch runs one command and returns its body, counting the request in the plugin's metadata.
+func (v *Version) fetch(command string) (gjson.Result, error) {
+	output, err := v.client.CLIShow(command)
+	v.client.Metadata.NumCalls.Add(1)
+	if err != nil {
+		return gjson.Result{}, err
+	}
+	v.client.Metadata.BytesRx.Add(uint64(len(output.Raw)))
+	return output.Get("output.body"), nil
+}
 
-	versionOutput := output.Get("output.0.body")
-	bannerOutput := output.Get("output.1.body")
+func (v *Version) parseVersionAndBanner(versionOutput, bannerOutput gjson.Result, versionMat *matrix.Matrix) {
 
 	biosVersion := versionOutput.Get("bios_ver_str").ClonedString()
 	chassis := versionOutput.Get("chassis_id").ClonedString()
 	hostname := versionOutput.Get("host_name").ClonedString()
-	osVersion := versionOutput.Get("nxos_ver_str").ClonedString()
-	if osVersion == "" {
-		// This happens on older versions of NX-OS where the version is in the sys_ver_str field
-		osVersion = versionOutput.Get("sys_ver_str").ClonedString()
-	}
+	// Older versions of NX-OS store the version in sys_ver_str instead of nxos_ver_str
+	osVersion := strings.Clone(cmp.Or(versionOutput.Get("nxos_ver_str").String(), versionOutput.Get("sys_ver_str").String()))
 
 	uptmDays := versionOutput.Get("kern_uptm_days").Float()
 	uptmHrs := versionOutput.Get("kern_uptm_hrs").Float()
@@ -116,8 +137,7 @@ func (v *Version) parseVersionAndBanner(output gjson.Result, versionMat *matrix.
 		return
 	}
 
-	bannerMsg := bannerOutput.Get("banner_msg.b_msg").ClonedString()
-	anRCF := parseRCF(bannerMsg)
+	anRCF := parseRCF(bannerOutput.Get("banner_msg.b_msg").String())
 
 	instance.SetLabel("biosVersion", biosVersion)
 	instance.SetLabel("chassis", chassis)
@@ -170,9 +190,14 @@ func parseRCF(banner string) rcf {
 				r.Version = strings.TrimSpace(fields[i+1])
 			}
 		}
+
+		if r.Filename != "" && r.Version != "" {
+			break
+		}
 	}
 
-	r.Version = strings.TrimSuffix(r.Version, ",")
+	r.Filename = strings.Clone(r.Filename)
+	r.Version = strings.Clone(strings.TrimSuffix(r.Version, ","))
 
 	return r
 }

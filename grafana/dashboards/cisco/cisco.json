@@ -2294,6 +2294,118 @@
             }
           ],
           "type": "table"
+        },
+        {
+          "datasource": "${DS_PROMETHEUS}",
+          "description": "Displays the Fibre Channel devices logged in to each Cisco MDS switch port, such as ONTAP target ports, ONTAP LIFs, host HBAs, and tape drives. The role comes from the FC4 features each device registers with the fabric name server.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "custom": {
+                "align": "auto",
+                "displayMode": "auto",
+                "filterable": true
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 7,
+            "w": 24,
+            "x": 0,
+            "y": 27
+          },
+          "id": 50,
+          "options": {
+            "showHeader": true
+          },
+          "pluginVersion": "8.1.8",
+          "targets": [
+            {
+              "exemplar": false,
+              "expr": "cisco_fc_neighbor_labels{datacenter=~\"$Datacenter\",switch=~\"$Switch\"}",
+              "format": "table",
+              "instant": true,
+              "interval": "3m",
+              "legendFormat": "",
+              "refId": "A"
+            }
+          ],
+          "title": "Fibre Channel Logins",
+          "transformations": [
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "datacenter",
+                    "switch",
+                    "local_port",
+                    "vsan",
+                    "fcid",
+                    "remote_alias",
+                    "remote_role",
+                    "remote_vendor",
+                    "remote_port_name",
+                    "remote_node_name",
+                    "remote_fc4_types",
+                    "remote_port_wwn"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "datacenter": 0,
+                  "fcid": 4,
+                  "local_port": 2,
+                  "remote_alias": 5,
+                  "remote_fc4_types": 10,
+                  "remote_node_name": 9,
+                  "remote_port_name": 8,
+                  "remote_port_wwn": 11,
+                  "remote_role": 6,
+                  "remote_vendor": 7,
+                  "switch": 1,
+                  "vsan": 3
+                },
+                "renameByName": {
+                  "datacenter": "Datacenter",
+                  "fcid": "FCID",
+                  "local_port": "Local Port",
+                  "remote_alias": "Device Alias",
+                  "remote_fc4_types": "FC4 Types",
+                  "remote_node_name": "Remote Node Name",
+                  "remote_port_name": "Remote Port Name",
+                  "remote_port_wwn": "Remote Port WWN",
+                  "remote_role": "Role",
+                  "remote_vendor": "Vendor",
+                  "switch": "Switch",
+                  "vsan": "VSAN"
+                }
+              }
+            }
+          ],
+          "type": "table"
         }
       ],
       "title": "Neighbors",
@@ -2312,7 +2424,7 @@
       "panels": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Total interfaces count which are down once or more times in past 24 hours duration.",
+          "description": "Total interfaces count which are down once or more times in past 24 hours duration. Fibre Channel ports are included only if they were also up during that time, so unused ports are not counted.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2375,7 +2487,7 @@
           "targets": [
             {
               "exemplar": false,
-              "expr": "count(\n      min_over_time(\n        cisco_interface_admin_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"}[1d]\n      )\n    ==\n      0\n  )\nor\n  vector(0)",
+              "expr": "count(\n    count by (datacenter, switch, interface) (\n        (\n            min_over_time(\n              cisco_interface_admin_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"}[1d]\n            )\n          ==\n            0\n        )\n      or\n        (\n              min by (datacenter, switch, interface) (\n                min_over_time(\n                  cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",port_wwn!=\"\",switch=~\"$Switch\"}[1d]\n                )\n              )\n            ==\n              0\n          and\n              max by (datacenter, switch, interface) (\n                max_over_time(\n                  cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",port_wwn!=\"\",switch=~\"$Switch\"}[1d]\n                )\n              )\n            ==\n              1\n        )\n    )\n  )\nor\n  vector(0)",
               "instant": true,
               "interval": "3m",
               "legendFormat": "",
@@ -2388,7 +2500,7 @@
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "These interfaces are down once or more times in past 24 hours duration.",
+          "description": "These interfaces are down once or more times in past 24 hours duration. Fibre Channel ports are included only if they were also up during that time, so unused ports are not counted.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2451,6 +2563,11 @@
                     "value": [
                       {
                         "options": {
+                          "-1": {
+                            "color": "transparent",
+                            "index": 2,
+                            "text": "N/A"
+                          },
                           "0": {
                             "color": "semi-dark-red",
                             "index": 0,
@@ -2521,7 +2638,7 @@
           "targets": [
             {
               "exemplar": false,
-              "expr": "label_join(\n    min_over_time(\n      cisco_interface_admin_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"}[1d]\n    )\n  ==\n    0,\n  \"index\",\n  \"-\",\n  \"datacenter\",\n  \"switch\",\n  \"interface\"\n)",
+              "expr": "label_join(\n    min by (datacenter, switch, interface) (\n        min_over_time(\n          cisco_interface_admin_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"}[1d]\n        )\n      ==\n        0\n    )\n  or\n    (\n        (\n              min by (datacenter, switch, interface) (\n                min_over_time(\n                  cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",port_wwn!=\"\",switch=~\"$Switch\"}[1d]\n                )\n              )\n            ==\n              0\n          and\n              max by (datacenter, switch, interface) (\n                max_over_time(\n                  cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",port_wwn!=\"\",switch=~\"$Switch\"}[1d]\n                )\n              )\n            ==\n              1\n        )\n      -\n        1\n    ),\n  \"index\",\n  \"-\",\n  \"datacenter\",\n  \"switch\",\n  \"interface\"\n)",
               "format": "table",
               "instant": true,
               "interval": "",
@@ -2530,7 +2647,7 @@
             },
             {
               "exemplar": false,
-              "expr": "label_join(\n  cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"},\n  \"index\",\n  \"-\",\n  \"datacenter\",\n  \"switch\",\n  \"interface\"\n)",
+              "expr": "label_join(\n    cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"}\n  or\n    cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",port_wwn!=\"\",switch=~\"$Switch\"},\n  \"index\",\n  \"-\",\n  \"datacenter\",\n  \"switch\",\n  \"interface\"\n)",
               "format": "table",
               "instant": true,
               "interval": "",
@@ -2573,8 +2690,10 @@
                   "job 2": true,
                   "mac": true,
                   "mac 2": true,
+                  "port_wwn": true,
                   "speed 2": true,
-                  "switch 2": true
+                  "switch 2": true,
+                  "vsan": true
                 },
                 "indexByName": {
                   "Time": 0,
@@ -2605,7 +2724,7 @@
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "These interfaces are down once or more times in past 24 hours duration.",
+          "description": "These interfaces are down once or more times in past 24 hours duration. Fibre Channel ports are included only if they were also up during that time, so unused ports are not counted.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2686,11 +2805,11 @@
           "targets": [
             {
               "exemplar": false,
-              "expr": "min_over_time(\n    cisco_interface_admin_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"}[1d]\n  )\n==\n  0",
+              "expr": "(\n      min_over_time(\n        cisco_interface_admin_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",speed!=\"\",speed!=\"auto-speed\",switch=~\"$Switch\"}[1d]\n      )\n    ==\n      0\n  )\nor\n  (\n        min by (datacenter, switch, interface) (\n          min_over_time(\n            cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",port_wwn!=\"\",switch=~\"$Switch\"}[1d]\n          )\n        )\n      ==\n        0\n    and\n        max by (datacenter, switch, interface) (\n          max_over_time(\n            cisco_interface_up{datacenter=~\"$Datacenter\",interface=~\"$Interface\",port_wwn!=\"\",switch=~\"$Switch\"}[1d]\n          )\n        )\n      ==\n        1\n  )",
               "format": "time_series",
               "instant": false,
               "interval": "3m",
-              "legendFormat": "{{switch}} - {{interface}} - {{speed}}",
+              "legendFormat": "{{switch}} - {{interface}}",
               "refId": "A"
             }
           ],
@@ -2824,7 +2943,7 @@
         "allValue": ".*",
         "current": {},
         "datasource": "${DS_PROMETHEUS}",
-        "definition": "label_values(cisco_interface_admin_up{datacenter=~\"$Datacenter\",switch=~\"$Switch\"}, interface)",
+        "definition": "label_values(cisco_interface_up{datacenter=~\"$Datacenter\",switch=~\"$Switch\"}, interface)",
         "description": null,
         "error": null,
         "hide": 0,
@@ -2834,7 +2953,7 @@
         "name": "Interface",
         "options": [],
         "query": {
-          "query": "label_values(cisco_interface_admin_up{datacenter=~\"$Datacenter\",switch=~\"$Switch\"}, interface)",
+          "query": "label_values(cisco_interface_up{datacenter=~\"$Datacenter\",switch=~\"$Switch\"}, interface)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 2,

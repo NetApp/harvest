@@ -6,6 +6,10 @@ The CiscoRest collector uses NX-API REST calls to collect data from Cisco switch
 
 Harvest supports all Cisco switches listed in [NetApp's Hardware Universe](https://hwu.netapp.com/).
 
+For Cisco MDS Fibre Channel switches, Harvest also collects Fibre Channel port counters, such as buffer-to-buffer
+credit-to-zero and wait times, and the devices logged in to each port (`cisco_fc_neighbor_labels`), such as ONTAP
+target ports, ONTAP LIFs, and host HBAs (skipped on MDS switches operating in NPV mode).
+
 ### Requirements
 
 The NX-API feature must be enabled on the switch. No SDK or other requirements. It is recommended to create a read-only user for Harvest on the Cisco switch (see
@@ -21,8 +25,8 @@ Harvest collectors, the CiscoRest collector does not provide template customizat
 The parameters of the collector are distributed across three files:
 
 - [Harvest configuration file](configure-harvest-basic.md#pollers) (default: `harvest.yml`)
-- CiscoRest configuration file (default: `conf/ciscorest/default.yaml`)
-- Each object has its own configuration file (located in `conf/ciscorest/nxos/$version/`)
+- CiscoRest configuration file (default: `conf/ciscorest/default.yaml`, plus `conf/ciscorest/mds/default.yaml` on Cisco MDS switches)
+- Each object has its own configuration file (located in `conf/ciscorest/nxos/$version/` or `conf/ciscorest/mds/$version/`)
 
 Except for `addr`, `datacenter`, `tls_min_version`, `use_insecure_tls`, and `recorder`, all other parameters of the CiscoRest collector can be defined in any of these three files. Parameters defined in a lower-level file override those in higher-level files. This allows you to configure each object individually or use the same parameters for all objects.
 
