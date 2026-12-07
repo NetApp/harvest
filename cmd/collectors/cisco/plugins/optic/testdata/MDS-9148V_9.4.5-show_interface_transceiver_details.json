@@ -1,0 +1,197 @@
+{
+  "TABLE_interface_trans": {
+    "ROW_interface_trans": [
+      {
+        "interface_sfp": "fc1/1",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp is present",
+            "name": "CISCO-ACCELINK",
+            "partnum": "RTXM520-571-C98",
+            "rev": "2.0",
+            "serialnum": "SN0000DPH",
+            "nominal_bitrate": 57800,
+            "len_50_OM3": 70,
+            "txcvr_type": "short wave laser w/o OFC (SN)",
+            "tx_length": "short distance",
+            "tx_medium": "multimode laser with 50 um aperture (M5)",
+            "supported_speeds": "Min speed: 16000 Mb/s, Max speed: 64000 Mb/s",
+            "ciscoid": "none (0x0)",
+            "cisco_vendor_id": "(0x1f)",
+            "cisco_part_number": "10-3538-01",
+            "cisco_product_id": "DS-SFP-FC64G-SW",
+            "cisco_version_id": "V01",
+            "xcvr_fw_major_version": 1,
+            "xcvr_fw_minor_version": 2,
+            "xcvr_power_control": "on",
+            "xcvr_power_status": "on",
+            "TABLE_calibration": {
+              "ROW_calibration": {
+                "TABLE_detail": {
+                  "ROW_detail": {
+                    "temperature": "42.19 C",
+                    "temp_alrm_hi": "75.00 C",
+                    "temp_alrm_lo": "-5.00 C",
+                    "temp_warn_hi": "70.00 C",
+                    "temp_warn_lo": "0.00 C",
+                    "voltage": "3.28 V",
+                    "volt_alrm_hi": "3.63 V",
+                    "volt_alrm_lo": "2.97 V",
+                    "volt_warn_hi": "3.46 V",
+                    "volt_warn_lo": "3.13 V",
+                    "current": "7.20 mA",
+                    "current_alrm_hi": "12.00 mA",
+                    "current_alrm_lo": "3.00 mA",
+                    "current_warn_hi": "11.20 mA",
+                    "current_warn_lo": "3.60 mA",
+                    "tx_pwr": "0.85 dBm",
+                    "tx_pwr_alrm_hi": "7.00 dBm",
+                    "tx_pwr_alrm_lo": "-10.50 dBm",
+                    "tx_pwr_warn_hi": "4.00 dBm",
+                    "tx_pwr_warn_lo": "-7.50 dBm",
+                    "rx_pwr": "1.01 dBm",
+                    "rx_pwr_alrm_hi": "5.00 dBm",
+                    "rx_pwr_alrm_lo": "-10.00 dBm",
+                    "rx_pwr_warn_hi": "4.00 dBm",
+                    "rx_pwr_warn_lo": "-7.00 dBm",
+                    "tx_faults": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "interface_sfp": "fc1/4",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp is present",
+            "name": "CISCO-ACCELINK",
+            "partnum": "RTXM520-571-C98",
+            "rev": "2.0",
+            "serialnum": "SN0000DQ7",
+            "nominal_bitrate": 57800,
+            "len_50_OM3": 70,
+            "txcvr_type": "short wave laser w/o OFC (SN)",
+            "tx_length": "short distance",
+            "tx_medium": "multimode laser with 50 um aperture (M5)",
+            "supported_speeds": "Min speed: 16000 Mb/s, Max speed: 64000 Mb/s",
+            "ciscoid": "none (0x0)",
+            "cisco_vendor_id": "(0x1f)",
+            "cisco_part_number": "10-3538-01",
+            "cisco_product_id": "DS-SFP-FC64G-SW",
+            "cisco_version_id": "V01",
+            "xcvr_fw_major_version": 1,
+            "xcvr_fw_minor_version": 2,
+            "xcvr_power_control": "on",
+            "xcvr_power_status": "on",
+            "TABLE_calibration": {
+              "ROW_calibration": {
+                "TABLE_detail": {
+                  "ROW_detail": {
+                    "temperature": "47.19 C",
+                    "temp_alrm_hi": "75.00 C",
+                    "temp_alrm_lo": "-5.00 C",
+                    "temp_warn_hi": "70.00 C",
+                    "temp_warn_lo": "0.00 C",
+                    "voltage": "3.29 V",
+                    "volt_alrm_hi": "3.63 V",
+                    "volt_alrm_lo": "2.97 V",
+                    "volt_warn_hi": "3.46 V",
+                    "volt_warn_lo": "3.13 V",
+                    "current": "7.30 mA",
+                    "current_alrm_hi": "12.00 mA",
+                    "current_alrm_lo": "3.00 mA",
+                    "current_warn_hi": "11.20 mA",
+                    "current_warn_lo": "3.60 mA",
+                    "tx_pwr": "0.54 dBm",
+                    "tx_pwr_alrm_hi": "7.00 dBm",
+                    "tx_pwr_alrm_lo": "-10.50 dBm",
+                    "tx_pwr_warn_hi": "4.00 dBm",
+                    "tx_pwr_warn_lo": "-7.50 dBm",
+                    "rx_pwr": "-0.10 dBm",
+                    "rx_pwr_alrm_hi": "5.00 dBm",
+                    "rx_pwr_alrm_lo": "-10.00 dBm",
+                    "rx_pwr_warn_hi": "4.00 dBm",
+                    "rx_pwr_warn_lo": "-7.00 dBm",
+                    "tx_faults": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "interface_sfp": "fc1/5",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp is present",
+            "name": "CISCO-ACCELINK",
+            "partnum": "RTXM520-571-C98",
+            "rev": "2.0",
+            "serialnum": "SN0000E9L",
+            "nominal_bitrate": 57800,
+            "len_50_OM3": 70,
+            "txcvr_type": "short wave laser w/o OFC (SN)",
+            "tx_length": "short distance",
+            "tx_medium": "multimode laser with 50 um aperture (M5)",
+            "supported_speeds": "Min speed: 16000 Mb/s, Max speed: 64000 Mb/s",
+            "ciscoid": "none (0x0)",
+            "cisco_vendor_id": "(0x1f)",
+            "cisco_part_number": "10-3538-01",
+            "cisco_product_id": "DS-SFP-FC64G-SW",
+            "cisco_version_id": "V01",
+            "xcvr_fw_major_version": 1,
+            "xcvr_fw_minor_version": 2,
+            "xcvr_power_control": "on",
+            "xcvr_power_status": "on",
+            "TABLE_calibration": {
+              "ROW_calibration": {
+                "TABLE_detail": {
+                  "ROW_detail": {
+                    "temperature": "48.46 C",
+                    "temp_alrm_hi": "75.00 C",
+                    "temp_alrm_lo": "-5.00 C",
+                    "temp_warn_hi": "70.00 C",
+                    "temp_warn_lo": "0.00 C",
+                    "voltage": "3.29 V",
+                    "volt_alrm_hi": "3.63 V",
+                    "volt_alrm_lo": "2.97 V",
+                    "volt_warn_hi": "3.46 V",
+                    "volt_warn_lo": "3.13 V",
+                    "current": "6.60 mA",
+                    "current_alrm_hi": "12.00 mA",
+                    "current_alrm_lo": "3.00 mA",
+                    "current_warn_hi": "11.20 mA",
+                    "current_warn_lo": "3.60 mA",
+                    "tx_pwr": "-0.96 dBm",
+                    "tx_pwr_alrm_hi": "5.00 dBm",
+                    "tx_pwr_alrm_lo": "-9.20 dBm",
+                    "tx_pwr_warn_hi": "2.00 dBm",
+                    "tx_pwr_warn_lo": "-6.20 dBm",
+                    "rx_pwr": "-0.44 dBm",
+                    "rx_pwr_alrm_hi": "5.00 dBm",
+                    "rx_pwr_alrm_lo": "-13.20 dBm",
+                    "rx_pwr_warn_hi": "2.00 dBm",
+                    "rx_pwr_warn_lo": "-10.20 dBm",
+                    "tx_faults": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "interface_sfp": "fc1/48",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp not present"
+          }
+        }
+      }
+    ]
+  }
+}

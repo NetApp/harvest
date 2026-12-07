@@ -809,12 +809,10 @@ func (p *Poller) readObjects(c conf.Collector) ([]objectCollector, error) {
 		for _, t := range *c.Templates {
 			if subTemplate, err = collector.ImportTemplate(p.options.ConfPaths, t, class); err != nil {
 				level := slog.LevelWarn
-				// When the template is custom.yaml, log at debug level to reduce noise, since that template
-				// won't exist for most people
-				if strings.Contains(t, "custom.yaml") {
-					level = slog.LevelDebug
-				}
-				if p.remote.IsASAr2() && strings.Contains(t, "asar2/default.yaml") {
+				// When the template is custom.yaml or an optional model default.yaml, log at debug level to reduce noise
+				if strings.Contains(t, "custom.yaml") ||
+					(p.remote.IsASAr2() && strings.Contains(t, conf.ASAr2+"/default.yaml")) ||
+					(p.remote.IsMDS() && strings.Contains(t, conf.MDS+"/default.yaml")) {
 					level = slog.LevelDebug
 				}
 				logger.LogAttrs(
@@ -1944,17 +1942,9 @@ func (p *Poller) negotiateAPI(cols []conf.Collector) []conf.Collector {
 	if len(ontapCols) > 0 {
 		if p.negotiateConnection("ONTAP", ontapCols) {
 			if p.remote.IsASAr2() {
-				for _, col := range ontapCols {
-					if slices.Equal(*col.Templates, *conf.DefaultTemplates) {
-						col.Templates = new(append(*col.Templates, "asar2/default.yaml", "asar2/custom.yaml"))
-						validCollectors = append(validCollectors, col)
-					} else {
-						validCollectors = append(validCollectors, col)
-					}
-				}
-			} else {
-				validCollectors = append(validCollectors, ontapCols...)
+				ontapCols = appendModelTemplates(ontapCols, conf.ASAr2)
 			}
+			validCollectors = append(validCollectors, ontapCols...)
 		} else {
 			logger.Warn("ONTAP connection failed, skipping ONTAP collectors")
 		}
@@ -1962,6 +1952,9 @@ func (p *Poller) negotiateAPI(cols []conf.Collector) []conf.Collector {
 
 	if len(ciscoCols) > 0 {
 		if p.negotiateConnection("Cisco", ciscoCols) {
+			if p.remote.IsMDS() {
+				ciscoCols = appendModelTemplates(ciscoCols, conf.MDS)
+			}
 			validCollectors = append(validCollectors, ciscoCols...)
 		} else {
 			logger.Warn("Cisco connection failed, skipping Cisco collectors")
@@ -1999,6 +1992,17 @@ func (p *Poller) negotiateAPI(cols []conf.Collector) []conf.Collector {
 	}
 
 	return validCollectors
+}
+
+func appendModelTemplates(cols []conf.Collector, model string) []conf.Collector {
+	out := make([]conf.Collector, len(cols))
+	for i, col := range cols {
+		if col.Templates != nil && slices.Equal(*col.Templates, *conf.DefaultTemplates) {
+			col.Templates = new(slices.Concat(*col.Templates, []string{model + "/default.yaml", model + "/custom.yaml"}))
+		}
+		out[i] = col
+	}
+	return out
 }
 
 func (p *Poller) filterOtherCollectors(cols []conf.Collector) []conf.Collector {

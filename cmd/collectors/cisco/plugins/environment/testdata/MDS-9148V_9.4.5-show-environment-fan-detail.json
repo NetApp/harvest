@@ -1,0 +1,81 @@
+{
+  "fandetails": {
+    "TABLE_faninfo": {
+      "ROW_faninfo": [
+        {
+          "fanname": "ChassisFan1",
+          "fanmodel": "FAN Module 1",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6020  -  4556"
+        },
+        {
+          "fanname": "ChassisFan2",
+          "fanmodel": "FAN Module 2",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6060  -  4556"
+        },
+        {
+          "fanname": "ChassisFan3",
+          "fanmodel": "FAN Module 3",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6067  -  4584"
+        },
+        {
+          "fanname": "ChassisFan4",
+          "fanmodel": "FAN Module 4",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6101  -  4537"
+        },
+        {
+          "fanname": "Fan_in_PS1",
+          "fanmodel": "--",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "--"
+        },
+        {
+          "fanname": "Fan_in_PS2",
+          "fanmodel": "--",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "--"
+        }
+      ]
+    },
+    "fan_filter_status": "NotSupported"
+  },
+  "TABLE_fantray": {
+    "ROW_fantray": [
+      {
+        "modnum": "1",
+        "fanname1": "ChassisFan1",
+        "fanled": "Green"
+      },
+      {
+        "modnum": "2",
+        "fanname1": "ChassisFan2",
+        "fanled": "Green"
+      },
+      {
+        "modnum": "3",
+        "fanname1": "ChassisFan3",
+        "fanled": "Green"
+      },
+      {
+        "modnum": "4",
+        "fanname1": "ChassisFan4",
+        "fanled": "Green"
+      }
+    ]
+  }
+}

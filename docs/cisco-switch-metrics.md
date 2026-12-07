@@ -5,7 +5,7 @@ These can be generated on demand by running `bin/harvest grafana metrics`. See
 [#1577](https://github.com/NetApp/harvest/issues/1577#issue-1471478260) for details.
 
 ```
-Creation Date : 2026-Nov-26
+Creation Date : 2026-Dec-03
 NX-OS Version: 9.3.12
 ```
 
@@ -124,7 +124,7 @@ Displays cisco discovery protocol information about neighbors in the Cisco switc
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show cdp neighbors detail` | `device_id, platform_id, port_id, ttl, version, local_intf_mac, remote_intf_mac, capability` | conf/ciscorest/nxos/9.3.12/cdp.yaml |
+| NXAPI | `show cdp neighbors detail` | `device_id, platform_id, port_id, ttl, version, local_intf_mac, remote_intf_mac, capability, intf_id OR interface` | conf/ciscorest/nxos/9.3.12/cdp.yaml |
 
 The `cisco_cdp_neighbor_labels` metric is visualized in the following Grafana dashboards:
 
@@ -181,7 +181,7 @@ Displays the zone fan speed of the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show environment fan detail` | `zonespeed` | conf/ciscorest/nxos/9.3.12/environment.yaml |
+| NXAPI | `show environment fan detail` | `zonespeed OR speed` | conf/ciscorest/nxos/9.3.12/environment.yaml |
 
 The `cisco_environment_fan_zone_speed` metric is visualized in the following Grafana dashboards:
 
@@ -200,7 +200,7 @@ Displays total capacity of the power supply in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show environment` | `tot_capa` | conf/ciscorest/nxos/9.3.12/environment.yaml |
+| NXAPI | `show environment` | `tot_capa OR tot_capacity OR watts` | conf/ciscorest/nxos/9.3.12/environment.yaml |
 
 The `cisco_environment_power_capacity` metric is visualized in the following Grafana dashboards:
 
@@ -214,7 +214,7 @@ The `cisco_environment_power_capacity` metric is visualized in the following Gra
 
 ### cisco_environment_power_in
 
-Displays actual input power in watts of power supply in the Cisco switch.
+Displays actual input power in watts of power supply in the Cisco switch. Not reported by some Cisco MDS models, such as the 9132T.
 
 
 | API    | Endpoint | Metric | Template |
@@ -240,7 +240,7 @@ Displays redundant or operational Mode of power supply in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show environment` | `ps_redun_mode, ps_oper_mode` | conf/ciscorest/nxos/9.3.12/environment.yaml |
+| NXAPI | `show environment` | `ps_redun_mode, ps_oper_mode OR redundancy_mode, redundancy_oper_mode` | conf/ciscorest/nxos/9.3.12/environment.yaml |
 
 The `cisco_environment_power_mode` metric is visualized in the following Grafana dashboards:
 
@@ -254,7 +254,7 @@ The `cisco_environment_power_mode` metric is visualized in the following Grafana
 
 ### cisco_environment_power_out
 
-Displays actual output power in watts of power supply in the Cisco switch.
+Displays actual output power in watts of power supply in the Cisco switch. Not reported by some Cisco MDS models, such as the 9132T.
 
 
 | API    | Endpoint | Metric | Template |
@@ -280,7 +280,7 @@ Displays power supply status in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show environment` | `ps_status` | conf/ciscorest/nxos/9.3.12/environment.yaml |
+| NXAPI | `show environment` | `ps_status OR status` | conf/ciscorest/nxos/9.3.12/environment.yaml |
 
 The `cisco_environment_power_up` metric is visualized in the following Grafana dashboards:
 
@@ -299,7 +299,7 @@ Displays current temperature of sensor in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show environment` | `curtemp` | conf/ciscorest/nxos/9.3.12/environment.yaml |
+| NXAPI | `show environment` | `curtemp OR cur_temp` | conf/ciscorest/nxos/9.3.12/environment.yaml |
 
 The `cisco_environment_sensor_temp` metric is visualized in the following Grafana dashboards:
 
@@ -307,6 +307,26 @@ The `cisco_environment_sensor_temp` metric is visualized in the following Grafan
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
 | Cisco: Switch | Temperature and Fan | timeseries | [Top $TopResources Sensor Temperatures](/d/cisco-switch/cisco3a-switch?orgId=1&viewPanel=10) |
+///
+
+
+
+### cisco_fc_neighbor_labels
+
+Displays the Fibre Channel devices logged in to the Cisco MDS switch, such as ONTAP target ports, ONTAP LIFs, and host HBAs. Not collected when the switch operates in NPV mode. Vendor and symbolic names from the fabric name server are refreshed every 30 minutes by default, and sooner when a device logs in.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show flogi database` | `interface, vsan, fcid, port_name, node_name, device_alias_for_pwwn` | conf/ciscorest/mds/9.3.12/fc_neighbor.yaml |
+| NXAPI | `show fcns database detail` | `vendor, permanent_vendor, port_type, symbolic_port_name, symbolic_node_name, device_alias, fc4_types, fc4_features` | conf/ciscorest/mds/9.3.12/fc_neighbor.yaml |
+
+The `cisco_fc_neighbor_labels` metric is visualized in the following Grafana dashboards:
+
+/// html | div.grafana-table
+| Dashboard | Row | Type | Panel |
+|--------|----------|--------|--------|
+| Cisco: Switch | Neighbors | table | [Fibre Channel Logins](/d/cisco-switch/cisco3a-switch?orgId=1&viewPanel=50) |
 ///
 
 
@@ -339,7 +359,7 @@ Displays CRC of interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `eth_crc` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `eth_crc OR rx_invalid_crc` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_crc_errors` metric is visualized in the following Grafana dashboards:
 
@@ -380,6 +400,36 @@ The `cisco_interface_eth_out_discards` metric is visualized in the following Gra
 
 
 
+### cisco_interface_link_failures
+
+Displays the number of link failures on the Fibre Channel interface of the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `rx_link_faliures OR rx_link_failures` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
+### cisco_interface_oper_speed
+
+Displays the negotiated speed, in bits per second, of the Fibre Channel interface of the Cisco MDS switch. Not reported while the link is down.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `oper_speed` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
+### cisco_interface_receive_b2b_credit_to_zero
+
+Displays the number of times the receive buffer-to-buffer credits of the Fibre Channel interface dropped to zero in the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `rx_b2b_credit_to_zero` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
 ### cisco_interface_receive_broadcast
 
 Displays input broadcast statistics of interface in the Cisco switch.
@@ -397,7 +447,7 @@ Displays bytes input of the interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `eth_inbytes` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `eth_inbytes OR rx_bytes` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_receive_bytes` metric is visualized in the following Grafana dashboards:
 
@@ -417,7 +467,7 @@ Displays input if-down drops of interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `eth_in_ifdown_drops` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `eth_in_ifdown_drops OR rx_discard_frames` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_receive_drops` metric is visualized in the following Grafana dashboards:
 
@@ -436,7 +486,7 @@ Displays input errors of interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `eth_inerr` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `eth_inerr OR rx_error_frames` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_receive_errors` metric is visualized in the following Grafana dashboards:
 
@@ -446,6 +496,16 @@ The `cisco_interface_receive_errors` metric is visualized in the following Grafa
 | Cisco: Switch | Traffic | timeseries | [Top $TopResources Interface Errors](/d/cisco-switch/cisco3a-switch?orgId=1&viewPanel=32) |
 ///
 
+
+
+### cisco_interface_receive_frames
+
+Displays frames received by the Fibre Channel interface of the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `rx_frames` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 
 ### cisco_interface_receive_multicast
@@ -458,6 +518,46 @@ Displays input incoming multicast packets on interface in the Cisco switch.
 | NXAPI | `show interface` | `eth_inmcast` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 
+### cisco_interface_receive_wait
+
+Displays the time the Fibre Channel interface of the Cisco MDS switch had zero receive buffer-to-buffer credits, in 2.5 microsecond intervals. Not reported by some Cisco MDS models, such as the 9132T.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `rxwait` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
+### cisco_interface_signal_loss
+
+Displays the number of loss-of-signal events on the Fibre Channel interface of the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `rx_signal_loss` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
+### cisco_interface_sync_loss
+
+Displays the number of loss-of-sync events on the Fibre Channel interface of the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `rx_sync_loss` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
+### cisco_interface_transmit_b2b_credit_to_zero
+
+Displays the number of times the transmit buffer-to-buffer credits of the Fibre Channel interface dropped to zero in the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `tx_b2b_credit_to_zero` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
 ### cisco_interface_transmit_bytes
 
 Displays bytes output of interface in the Cisco switch.
@@ -465,7 +565,7 @@ Displays bytes output of interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `eth_outbytes` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `eth_outbytes OR tx_bytes` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_transmit_bytes` metric is visualized in the following Grafana dashboards:
 
@@ -478,6 +578,16 @@ The `cisco_interface_transmit_bytes` metric is visualized in the following Grafa
 
 
 
+### cisco_interface_transmit_credit_loss
+
+Displays the number of credit loss recovery events on the Fibre Channel interface of the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `tx_credit_loss` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
 ### cisco_interface_transmit_drops
 
 Displays output drops of interface in the Cisco switch.
@@ -485,7 +595,7 @@ Displays output drops of interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `eth_out_drops` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `eth_out_drops OR tx_discard_frames` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_transmit_drops` metric is visualized in the following Grafana dashboards:
 
@@ -504,7 +614,7 @@ Displays output errors of interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `eth_outerr` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `eth_outerr OR tx_error_frames` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_transmit_errors` metric is visualized in the following Grafana dashboards:
 
@@ -516,6 +626,36 @@ The `cisco_interface_transmit_errors` metric is visualized in the following Graf
 
 
 
+### cisco_interface_transmit_frames
+
+Displays frames transmitted by the Fibre Channel interface of the Cisco MDS switch.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `tx_frames` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
+### cisco_interface_transmit_timeout_discards
+
+Displays frames the Fibre Channel interface of the Cisco MDS switch discarded because they timed out waiting for transmit credits.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `tx_timeout_discards` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
+### cisco_interface_transmit_wait
+
+Displays the time the Fibre Channel interface of the Cisco MDS switch had frames to send but zero transmit buffer-to-buffer credits, in 2.5 microsecond intervals.
+
+
+| API    | Endpoint | Metric | Template |
+|--------|----------|--------|---------|
+| NXAPI | `show interface` | `txwait` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+
+
 ### cisco_interface_up
 
 Displays operational state of the interface in the Cisco switch.
@@ -523,21 +663,23 @@ Displays operational state of the interface in the Cisco switch.
 
 | API    | Endpoint | Metric | Template |
 |--------|----------|--------|---------|
-| NXAPI | `show interface` | `state` | conf/ciscorest/nxos/9.3.12/interface.yaml |
+| NXAPI | `show interface` | `state OR oper_port_state` | conf/ciscorest/nxos/9.3.12/interface.yaml |
 
 The `cisco_interface_up` metric is visualized in the following Grafana dashboards:
 
 /// html | div.grafana-table
 | Dashboard | Row | Type | Panel |
 |--------|----------|--------|--------|
+| Cisco: Switch | Interfaces | stat | [Down (Last 24h)](/d/cisco-switch/cisco3a-switch?orgId=1&viewPanel=37) |
 | Cisco: Switch | Interfaces | table | [Down (Last 24h)](/d/cisco-switch/cisco3a-switch?orgId=1&viewPanel=39) |
+| Cisco: Switch | Interfaces | timeseries | [Down (Last 24h)](/d/cisco-switch/cisco3a-switch?orgId=1&viewPanel=40) |
 ///
 
 
 
 ### cisco_lldp_neighbor_labels
 
-Displays link layer discovery protocol information about neighbours in the Cisco switch.
+Displays link layer discovery protocol information about neighbors in the Cisco switch. Not collected while the LLDP feature is disabled, which is the default on Cisco MDS switches.
 
 
 | API    | Endpoint | Metric | Template |

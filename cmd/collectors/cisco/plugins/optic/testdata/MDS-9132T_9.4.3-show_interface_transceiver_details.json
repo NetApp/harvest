@@ -1,0 +1,251 @@
+{
+  "TABLE_interface_trans": {
+    "ROW_interface_trans": [
+      {
+        "interface_sfp": "fc1/1",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp is present",
+            "name": "CISCO-AMPHENOL",
+            "partnum": "XP-85B1-02D-5-C1",
+            "rev": "A",
+            "serialnum": "SN0000001",
+            "nominal_bitrate": 28000,
+            "len_50_OM3": 70,
+            "txcvr_type": "short wave laser w/o OFC (SN)",
+            "tx_length": "short distance",
+            "tx_medium": "multimode laser with 50 um aperture (M5)",
+            "supported_speeds": "Min speed: 8000 Mb/s, Max speed: 32000 Mb/s",
+            "ciscoid": "none (0x0)",
+            "cisco_vendor_id": "(0x1b)",
+            "cisco_part_number": "10-3206-01",
+            "cisco_product_id": "DS-SFP-FC32G-SW",
+            "cisco_version_id": "V01",
+            "xcvr_power_control": "not supported",
+            "xcvr_power_status": "on",
+            "TABLE_calibration": {
+              "ROW_calibration": {
+                "TABLE_detail": {
+                  "ROW_detail": {
+                    "temperature": "38.96 C",
+                    "temp_alrm_hi": "75.00 C",
+                    "temp_alrm_lo": "-5.00 C",
+                    "temp_warn_hi": "70.00 C",
+                    "temp_warn_lo": "0.00 C",
+                    "voltage": "3.30 V",
+                    "volt_alrm_hi": "3.63 V",
+                    "volt_alrm_lo": "2.97 V",
+                    "volt_warn_hi": "3.46 V",
+                    "volt_warn_lo": "3.13 V",
+                    "current": "5.03 mA",
+                    "current_alrm_hi": "12.00 mA",
+                    "current_alrm_lo": "1.00 mA",
+                    "current_warn_hi": "11.00 mA",
+                    "current_warn_lo": "2.00 mA",
+                    "tx_pwr": "-1.66 dBm",
+                    "tx_pwr_alrm_hi": "5.00 dBm",
+                    "tx_pwr_alrm_lo": "-12.20 dBm",
+                    "tx_pwr_warn_hi": "2.00 dBm",
+                    "tx_pwr_warn_lo": "-8.20 dBm",
+                    "rx_pwr": "-2.33 dBm",
+                    "rx_pwr_alrm_hi": "5.00 dBm",
+                    "rx_pwr_alrm_lo": "-15.20 dBm",
+                    "rx_pwr_warn_hi": "2.00 dBm",
+                    "rx_pwr_warn_lo": "-11.20 dBm",
+                    "tx_faults": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "interface_sfp": "fc1/8",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp is present",
+            "name": "CISCO-AMPHENOL",
+            "partnum": "XP-85B1-02D-5-C1",
+            "rev": "A",
+            "serialnum": "SN0000002",
+            "nominal_bitrate": 28000,
+            "len_50_OM3": 70,
+            "txcvr_type": "short wave laser w/o OFC (SN)",
+            "tx_length": "short distance",
+            "tx_medium": "multimode laser with 50 um aperture (M5)",
+            "supported_speeds": "Min speed: 8000 Mb/s, Max speed: 32000 Mb/s",
+            "ciscoid": "none (0x0)",
+            "cisco_vendor_id": "(0x1b)",
+            "cisco_part_number": "10-3206-01",
+            "cisco_product_id": "DS-SFP-FC32G-SW",
+            "cisco_version_id": "V01",
+            "xcvr_power_control": "not supported",
+            "xcvr_power_status": "on",
+            "TABLE_calibration": {
+              "ROW_calibration": {
+                "TABLE_detail": {
+                  "ROW_detail": {
+                    "temperature": "40.97 C",
+                    "temp_alrm_hi": "75.00 C",
+                    "temp_alrm_lo": "-5.00 C",
+                    "temp_warn_hi": "70.00 C",
+                    "temp_warn_lo": "0.00 C",
+                    "voltage": "3.30 V",
+                    "volt_alrm_hi": "3.63 V",
+                    "volt_alrm_lo": "2.97 V",
+                    "volt_warn_hi": "3.46 V",
+                    "volt_warn_lo": "3.13 V",
+                    "current": "4.39 mA",
+                    "current_alrm_hi": "12.00 mA",
+                    "current_alrm_lo": "1.00 mA",
+                    "current_warn_hi": "11.00 mA",
+                    "current_warn_lo": "2.00 mA",
+                    "tx_pwr": "-2.11 dBm",
+                    "tx_pwr_alrm_hi": "5.00 dBm",
+                    "tx_pwr_alrm_lo": "-12.20 dBm",
+                    "tx_pwr_warn_hi": "2.00 dBm",
+                    "tx_pwr_warn_lo": "-8.20 dBm",
+                    "rx_pwr": "-3.18 dBm",
+                    "rx_pwr_alrm_hi": "5.00 dBm",
+                    "rx_pwr_alrm_lo": "-15.20 dBm",
+                    "rx_pwr_warn_hi": "2.00 dBm",
+                    "rx_pwr_warn_lo": "-11.20 dBm",
+                    "tx_faults": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "interface_sfp": "fc1/11",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp not present"
+          }
+        }
+      },
+      {
+        "interface_sfp": "fc1/13",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp is present",
+            "name": "CISCO-AMPHENOL",
+            "partnum": "XP-85B1-02D-5-C1",
+            "rev": "A",
+            "serialnum": "SN0000003",
+            "nominal_bitrate": 28000,
+            "len_50_OM3": 70,
+            "txcvr_type": "short wave laser w/o OFC (SN)",
+            "tx_length": "short distance",
+            "tx_medium": "multimode laser with 50 um aperture (M5)",
+            "supported_speeds": "Min speed: 8000 Mb/s, Max speed: 32000 Mb/s",
+            "ciscoid": "none (0x0)",
+            "cisco_vendor_id": "(0x1b)",
+            "cisco_part_number": "10-3206-01",
+            "cisco_product_id": "DS-SFP-FC32G-SW",
+            "cisco_version_id": "V01",
+            "xcvr_power_control": "not supported",
+            "xcvr_power_status": "on",
+            "TABLE_calibration": {
+              "ROW_calibration": {
+                "TABLE_detail": {
+                  "ROW_detail": {
+                    "temperature": "34.39 C",
+                    "temp_alrm_hi": "75.00 C",
+                    "temp_alrm_lo": "-5.00 C",
+                    "temp_warn_hi": "70.00 C",
+                    "temp_warn_lo": "0.00 C",
+                    "voltage": "3.29 V",
+                    "volt_alrm_hi": "3.63 V",
+                    "volt_alrm_lo": "2.97 V",
+                    "volt_warn_hi": "3.46 V",
+                    "volt_warn_lo": "3.13 V",
+                    "current": "5.03 mA",
+                    "current_alrm_hi": "12.00 mA",
+                    "current_alrm_lo": "1.00 mA",
+                    "current_warn_hi": "11.00 mA",
+                    "current_warn_lo": "2.00 mA",
+                    "tx_pwr": "-1.46 dBm",
+                    "tx_pwr_alrm_hi": "5.00 dBm",
+                    "tx_pwr_alrm_lo": "-12.20 dBm",
+                    "tx_pwr_warn_hi": "2.00 dBm",
+                    "tx_pwr_warn_lo": "-8.20 dBm",
+                    "rx_pwr": "-40.00 dBm",
+                    "rx_pwr_flag": "--",
+                    "rx_pwr_alrm_hi": "5.00 dBm",
+                    "rx_pwr_alrm_lo": "-15.20 dBm",
+                    "rx_pwr_warn_hi": "2.00 dBm",
+                    "rx_pwr_warn_lo": "-11.20 dBm",
+                    "tx_faults": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "interface_sfp": "fc1/16",
+        "TABLE_calib": {
+          "ROW_calib": {
+            "sfp": "sfp is present",
+            "name": "CISCO-FINISAR",
+            "partnum": "FTLF1432P3BCV-C3",
+            "rev": "A",
+            "serialnum": "SN0000004",
+            "nominal_bitrate": 28000,
+            "len_9": 10,
+            "txcvr_type": "long wave laser cost reduced",
+            "tx_length": "long distance",
+            "tx_medium": "single mode (SM) laser",
+            "supported_speeds": "Min speed: 8000 Mb/s, Max speed: 32000 Mb/s",
+            "ciscoid": "none (0x0)",
+            "cisco_vendor_id": "(0x2)",
+            "cisco_part_number": "10-3207-01",
+            "cisco_product_id": "DS-SFP-FC32G-LW",
+            "cisco_version_id": "V01",
+            "xcvr_power_control": "not supported",
+            "xcvr_power_status": "on",
+            "TABLE_calibration": {
+              "ROW_calibration": {
+                "TABLE_detail": {
+                  "ROW_detail": {
+                    "temperature": "38.05 C",
+                    "temp_alrm_hi": "75.00 C",
+                    "temp_alrm_lo": "-5.00 C",
+                    "temp_warn_hi": "70.00 C",
+                    "temp_warn_lo": "0.00 C",
+                    "voltage": "3.25 V",
+                    "volt_alrm_hi": "3.63 V",
+                    "volt_alrm_lo": "2.97 V",
+                    "volt_warn_hi": "3.46 V",
+                    "volt_warn_lo": "3.13 V",
+                    "current": "37.05 mA",
+                    "current_alrm_hi": "70.00 mA",
+                    "current_alrm_lo": "1.00 mA",
+                    "current_warn_hi": "68.00 mA",
+                    "current_warn_lo": "2.00 mA",
+                    "tx_pwr": "1.57 dBm",
+                    "tx_pwr_alrm_hi": "5.00 dBm",
+                    "tx_pwr_alrm_lo": "-12.40 dBm",
+                    "tx_pwr_warn_hi": "2.00 dBm",
+                    "tx_pwr_warn_lo": "-8.40 dBm",
+                    "rx_pwr": "-5.65 dBm",
+                    "rx_pwr_alrm_hi": "5.00 dBm",
+                    "rx_pwr_alrm_lo": "-18.01 dBm",
+                    "rx_pwr_warn_hi": "2.00 dBm",
+                    "rx_pwr_warn_lo": "-14.00 dBm",
+                    "tx_faults": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}

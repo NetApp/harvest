@@ -1,0 +1,25 @@
+{
+  "TABLE_cdp_neighbor_detail_info": {
+    "ROW_cdp_neighbor_detail_info": {
+      "device_id": "access-sw-02.example.com",
+      "vtpname": "example",
+      "numaddr": 1,
+      "v4addr": "192.0.2.217",
+      "platform_id": "cisco C9300L-48P-4X",
+      "capability": [
+        "switch",
+        "IGMP_cnd_filtering"
+      ],
+      "interface": "mgmt0",
+      "port_id": "GigabitEthernet1/0/3",
+      "ttl": 143,
+      "version": "Cisco IOS Software [IOSXE], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.18.4, RELEASE SOFTWARE (fc1)\nTechnical Support: http://www.cisco.com/techsupport\nCopyright (c) 1986-2026 by Cisco Systems, Inc.\nCompiled Sat 18-Jul-26 17:25 by mcpre",
+      "version_no": 2,
+      "nativevlan": 230,
+      "duplexmode": "full",
+      "mtu": 0,
+      "num_mgmtaddr": 1,
+      "v4mgmtaddr": "192.0.2.217"
+    }
+  }
+}
