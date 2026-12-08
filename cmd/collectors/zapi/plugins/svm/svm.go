@@ -166,10 +166,10 @@ func (s *SVM) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *collect
 			}
 		}
 
-		// invoke cifs-server-get-iter zapi and get cifsenabled info
+		// invoke cifs-server-get-iter zapi and get CIFS server details
 		if s.cifsServers, err = s.GetCifsServers(); err != nil {
 			if !errors.Is(err, errs.ErrNoInstance) {
-				s.SLogger.Error("Failed to collect cifsenabled info", slogx.Err(err))
+				s.SLogger.Error("Failed to collect CIFS server details", slogx.Err(err))
 			}
 		}
 
