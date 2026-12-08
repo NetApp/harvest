@@ -2260,6 +2260,9 @@
 <p>The CiscoRest collector uses NX-API REST calls to collect data from Cisco switches.</p>
 <h3 id="target-system">Target System<a class="headerlink" href="#target-system" title="Permanent link">&para;</a></h3>
 <p>Harvest supports all Cisco switches listed in <a href="https://hwu.netapp.com/">NetApp's Hardware Universe</a>.</p>
+<p>For Cisco MDS Fibre Channel switches, Harvest also collects Fibre Channel port counters, such as buffer-to-buffer
+credit-to-zero and wait times, and the devices logged in to each port (<code>cisco_fc_neighbor_labels</code>), such as ONTAP
+target ports, ONTAP LIFs, and host HBAs (skipped on MDS switches operating in NPV mode).</p>
 <h3 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h3>
 <p>The NX-API feature must be enabled on the switch. No SDK or other requirements. It is recommended to create a read-only user for Harvest on the Cisco switch (see
 <a href="../prepare-cisco-switch/">prepare monitored clusters</a> for details)</p>
@@ -2270,8 +2273,8 @@ Harvest collectors, the CiscoRest collector does not provide template customizat
 <p>The parameters of the collector are distributed across three files:</p>
 <ul>
 <li><a href="../configure-harvest-basic/#pollers">Harvest configuration file</a> (default: <code>harvest.yml</code>)</li>
-<li>CiscoRest configuration file (default: <code>conf/ciscorest/default.yaml</code>)</li>
-<li>Each object has its own configuration file (located in <code>conf/ciscorest/nxos/$version/</code>)</li>
+<li>CiscoRest configuration file (default: <code>conf/ciscorest/default.yaml</code>, plus <code>conf/ciscorest/mds/default.yaml</code> on Cisco MDS switches)</li>
+<li>Each object has its own configuration file (located in <code>conf/ciscorest/nxos/$version/</code> or <code>conf/ciscorest/mds/$version/</code>)</li>
 </ul>
 <p>Except for <code>addr</code>, <code>datacenter</code>, <code>tls_min_version</code>, <code>use_insecure_tls</code>, and <code>recorder</code>, all other parameters of the CiscoRest collector can be defined in any of these three files. Parameters defined in a lower-level file override those in higher-level files. This allows you to configure each object individually or use the same parameters for all objects.</p>
 <p>The full set of parameters are described <a href="#harvest-configuration-file">below</a>.</p>
