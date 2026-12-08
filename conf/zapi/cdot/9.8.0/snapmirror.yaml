@@ -12,6 +12,7 @@ counters:
     - ^last-transfer-error
     - ^last-transfer-type
     - ^mirror-state                  => relationship_state
+    - ^policy
     - ^policy-type
     - ^relationship-group-type       => group_type
     - ^relationship-status
@@ -53,6 +54,7 @@ export_options:
     - last_transfer_error
     - last_transfer_type
     - local
+    - policy
     - policy_type
     - protectedBy
     - protectionSourceType
