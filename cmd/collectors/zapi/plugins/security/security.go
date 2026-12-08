@@ -13,6 +13,8 @@ import (
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/pkg/slogx"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
+	"slices"
+	"strings"
 )
 
 type Security struct {
@@ -22,6 +24,8 @@ type Security struct {
 	fipsEnabled   string
 	rshEnabled    string
 	telnetEnabled string
+	ciphers       string
+	versions      string
 }
 
 func New(p *plugin.AbstractPlugin) plugin.Plugin {
@@ -63,9 +67,9 @@ func (s *Security) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *co
 	if s.currentVal >= s.PluginInvocationRate {
 		s.currentVal = 0
 
-		// invoke security-config-get zapi with 'ssl' interface and get fips status
-		if s.fipsEnabled, err = s.getSecurityConfig(); err != nil {
-			s.SLogger.Warn("Failed to collect fips enable status", slogx.Err(err))
+		// invoke security-config-get zapi with 'ssl' interface to get FIPS and TLS configuration
+		if s.fipsEnabled, s.ciphers, s.versions, err = s.getSecurityConfig(); err != nil {
+			s.SLogger.Warn("Failed to collect FIPS and TLS configuration", slogx.Err(err))
 		}
 
 		// invoke security-protocol-get zapi with 'telnet' and 'rsh' and get
@@ -78,8 +82,10 @@ func (s *Security) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *co
 			if !securityInstance.IsExportable() {
 				continue
 			}
-			// Update fips_enabled label in instance
+			// Update FIPS and TLS labels in instance
 			securityInstance.SetLabel("fips_enabled", s.fipsEnabled)
+			securityInstance.SetLabel("tls_ciphers", s.ciphers)
+			securityInstance.SetLabel("tls_versions", s.versions)
 
 			// Update telnet_enabled and rsh_enabled label in instance
 			securityInstance.SetLabel("telnet_enabled", s.telnetEnabled)
@@ -91,12 +97,14 @@ func (s *Security) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *co
 	return nil, s.client.Metadata, nil
 }
 
-func (s *Security) getSecurityConfig() (string, error) {
+func (s *Security) getSecurityConfig() (string, string, string, error) {
 
 	var (
 		result      []*node.Node
 		request     *node.Node
 		fipsEnabled string
+		ciphers     string
+		versions    string
 		err         error
 	)
 
@@ -105,18 +113,23 @@ func (s *Security) getSecurityConfig() (string, error) {
 
 	// fetching only ssl interface
 	if result, err = s.client.InvokeZapiCall(request); err != nil {
-		return "", err
+		return "", "", "", err
 	}
 
 	if len(result) == 0 || result == nil {
-		return "", errs.New(errs.ErrNoInstance, "no records found")
+		return "", "", "", errs.New(errs.ErrNoInstance, "no records found")
 	}
 
-	for _, securityConfig := range result {
-		fipsEnabled = securityConfig.GetChildContentS("is-fips-enabled")
-		break
+	securityConfig := result[0]
+
+	fipsEnabled = securityConfig.GetChildContentS("is-fips-enabled")
+	ciphers = securityConfig.GetChildContentS("supported-ciphers")
+	if p := securityConfig.GetChildS("supported-protocols"); p != nil {
+		vals := p.GetAllChildContentS()
+		slices.Sort(vals)
+		versions = strings.Join(vals, ",")
 	}
-	return fipsEnabled, nil
+	return fipsEnabled, ciphers, versions, nil
 }
 
 func (s *Security) getSecurityProtocols() (string, string, error) {
