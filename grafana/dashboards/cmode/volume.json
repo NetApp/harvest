@@ -593,7 +593,7 @@
       "panels": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Volume details.",
+          "description": "Volume details. An Export Policy value of Unknown indicates that the export policy name was not available from the collector.",
           "fieldConfig": {
             "defaults": {
               "custom": {
