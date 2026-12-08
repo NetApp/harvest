@@ -908,7 +908,7 @@ func TestSVMCIFSSecurityLabels(t *testing.T) {
 
 	want := map[string]string{
 		"auth_style":                    "domain",
-		"domain":                        "lab.example",
+		"cifs_domain":                   "lab.example",
 		"domain_workgroup":              "LAB",
 		"organizational_unit":           "OU=Storage,DC=lab,DC=example",
 		"cifs_server":                   "LAB-CIFS",

@@ -26,7 +26,7 @@ endpoints:
   - query: api/protocols/cifs/services
     counters:
       - ^^svm.name                          => svm
-      - ^ad_domain.fqdn                     => domain
+      - ^ad_domain.fqdn                     => cifs_domain
       - ^ad_domain.organizational_unit      => organizational_unit
       - ^auth_style                         => auth_style
       - ^domain_workgroup                   => domain_workgroup
@@ -81,11 +81,11 @@ export_options:
     - auth_style
     - cifs_ad_ldap_session_security
     - cifs_ad_ldap_use_ldaps
+    - cifs_domain
     - cifs_ntlm_enabled
     - cifs_protocol_enabled
     - cifs_server
     - ciphers
-    - domain
     - domain_workgroup
     - fpolicy_enabled
     - fpolicy_name
