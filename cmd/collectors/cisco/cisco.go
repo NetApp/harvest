@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/plugins/cdp"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/plugins/environment"
+	"github.com/netapp/harvest/v2/cmd/collectors/cisco/plugins/fcneighbor"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/plugins/lldp"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/plugins/networkinterface"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/plugins/optic"
@@ -124,6 +125,9 @@ func (c *CiscoRest) LoadTemplate() (string, error) {
 
 	jitter := c.Params.GetChildContentS("jitter")
 	models := []string{c.Remote.Model}
+	if c.Remote.IsMDS() {
+		models = []string{conf.MDS, conf.NXOS}
+	}
 	template, path, err = c.ImportSubTemplate(models, rest2.TemplateFn(c.Params, c.Object), jitter, c.Remote.Version)
 	if err != nil {
 		return "", err
@@ -198,6 +202,8 @@ func (c *CiscoRest) LoadPlugin(kind string, abc *plugin.AbstractPlugin) plugin.P
 		return cdp.New(abc)
 	case "Environment":
 		return environment.New(abc)
+	case "FCNeighbor":
+		return fcneighbor.New(abc)
 	case "Interface":
 		return networkinterface.New(abc)
 	case "LLDP":

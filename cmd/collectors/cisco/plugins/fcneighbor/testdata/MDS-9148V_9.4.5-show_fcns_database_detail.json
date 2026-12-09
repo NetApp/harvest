@@ -1,0 +1,203 @@
+{
+  "TABLE_fcns_vsan": {
+    "ROW_fcns_vsan": [
+      {
+        "vsan_id": 10,
+        "TABLE_fcns_database": {
+          "ROW_fcns_database": {
+            "fcid": "0x410000",
+            "pwwn": "10:00:70:b7:de:ad:00:01",
+            "vendor": null,
+            "device_alias": "host-vm001-HBA1",
+            "nwwn": "20:00:70:b7:de:ad:00:01",
+            "class": "3",
+            "node_ip_addr": "0.0.0.0",
+            "ipa": "ff ff ff ff ff ff ff ff",
+            "TABLE_fc4_types_fc4_features": {
+              "ROW_fc4_types_fc4_features": [
+                {
+                  "fc4_types": "scsi-fcp",
+                  "fc4_features": "init"
+                },
+                {
+                  "fc4_types": "NVMe",
+                  "fc4_features": "init"
+                }
+              ]
+            },
+            "symbolic_port_name": "Emulex PPN-10:00:70:b7:de:ad:00:01",
+            "symbolic_node_name": "Emulex LPe36002-M64 FV14.4.393.25 DV900.14.4.390.22 HN:host-vm001.example.com OS:VMware ESXi 9.0.2",
+            "port_type": "N",
+            "port_ip_addr": "0.0.0.0",
+            "fabric_port_wwn": "20:01:70:a9:de:ad:00:02",
+            "hard_addr": "0x000000",
+            "permanent_pwwn": "10:00:70:b7:de:ad:00:01",
+            "permanent_vendor": null,
+            "connected_interface": "fc1/1",
+            "switch_name": "mds-fabric-a",
+            "switch_ip": "192.0.2.22"
+          }
+        }
+      },
+      {
+        "vsan_id": 10,
+        "TABLE_fcns_database": {
+          "ROW_fcns_database": {
+            "fcid": "0x410040",
+            "pwwn": "50:0a:09:81:de:ad:00:04",
+            "vendor": "NetApp",
+            "nwwn": "50:0a:09:80:de:ad:00:04",
+            "class": "3",
+            "node_ip_addr": "0.0.0.0",
+            "ipa": "ff ff ff ff ff ff ff ff",
+            "symbolic_port_name": "NetApp FC Target Adapter (LPe35000) cluster2-01:1a",
+            "symbolic_node_name": "NetApp AFF-C250 (cluster2-01/cluster2-02)",
+            "port_type": "N",
+            "port_ip_addr": "0.0.0.0",
+            "fabric_port_wwn": "20:05:70:a9:de:ad:00:02",
+            "hard_addr": "0x000000",
+            "permanent_pwwn": "50:0a:09:81:de:ad:00:04",
+            "permanent_vendor": "NetApp",
+            "connected_interface": "fc1/5",
+            "switch_name": "mds-fabric-a",
+            "switch_ip": "192.0.2.22"
+          }
+        }
+      },
+      {
+        "vsan_id": 10,
+        "TABLE_fcns_database": {
+          "ROW_fcns_database": {
+            "fcid": "0x410041",
+            "pwwn": "20:03:d0:39:de:ad:00:05",
+            "vendor": null,
+            "device_alias": "svm2-fcp-n2",
+            "nwwn": "20:00:d0:39:de:ad:00:05",
+            "class": "3",
+            "node_ip_addr": "0.0.0.0",
+            "ipa": "ff ff ff ff ff ff ff ff",
+            "TABLE_fc4_types_fc4_features": {
+              "ROW_fc4_types_fc4_features": [
+                {
+                  "fc4_types": "scsi-fcp",
+                  "fc4_features": "target"
+                },
+                {
+                  "fc4_types": "fc-av",
+                  "fc4_features": "target"
+                }
+              ]
+            },
+            "symbolic_port_name": "NetApp FC Target Port (LPe35000) svm2_fc:lif_svm2_fc_842",
+            "symbolic_node_name": "NetApp Vserver svm2_fc",
+            "port_type": "N",
+            "port_ip_addr": "0.0.0.0",
+            "fabric_port_wwn": "20:05:70:a9:de:ad:00:02",
+            "hard_addr": "0x000000",
+            "permanent_pwwn": "50:0a:09:81:de:ad:00:04",
+            "permanent_vendor": "NetApp",
+            "connected_interface": "fc1/5",
+            "switch_name": "mds-fabric-a",
+            "switch_ip": "192.0.2.22"
+          }
+        }
+      },
+      {
+        "vsan_id": 10,
+        "TABLE_fcns_database": {
+          "ROW_fcns_database": {
+            "fcid": "0x410042",
+            "pwwn": "20:07:d0:39:de:ad:00:05",
+            "vendor": null,
+            "device_alias": "svm2_nvme-n3",
+            "nwwn": "20:06:d0:39:de:ad:00:05",
+            "class": "3",
+            "node_ip_addr": "0.0.0.0",
+            "ipa": "ff ff ff ff ff ff ff ff",
+            "TABLE_fc4_types_fc4_features": {
+              "ROW_fc4_types_fc4_features": [
+                {
+                  "fc4_types": "NVMe",
+                  "fc4_features": "target,disc"
+                },
+                {
+                  "fc4_types": "fc-av",
+                  "fc4_features": "target,disc"
+                }
+              ]
+            },
+            "symbolic_port_name": "NetApp FC Target Port (LPe35000) svm2_nvme:lif_svm2_nvme_56",
+            "symbolic_node_name": "NetApp Vserver svm2_nvme",
+            "port_type": "N",
+            "port_ip_addr": "0.0.0.0",
+            "fabric_port_wwn": "20:05:70:a9:de:ad:00:02",
+            "hard_addr": "0x000000",
+            "permanent_pwwn": "50:0a:09:81:de:ad:00:04",
+            "permanent_vendor": "NetApp",
+            "connected_interface": "fc1/5",
+            "switch_name": "mds-fabric-a",
+            "switch_ip": "192.0.2.22"
+          }
+        }
+      },
+      {
+        "vsan_id": 10,
+        "TABLE_fcns_database": {
+          "ROW_fcns_database": {
+            "fcid": "0x4100a0",
+            "pwwn": "50:0a:09:81:de:ad:00:08",
+            "vendor": "NetApp",
+            "nwwn": "50:0a:09:80:de:ad:00:08",
+            "class": "3",
+            "node_ip_addr": "0.0.0.0",
+            "ipa": "ff ff ff ff ff ff ff ff",
+            "symbolic_port_name": "NetApp FC Target Adapter (2800) cluster1-01:6a",
+            "symbolic_node_name": "NetApp AFF-A70 (cluster1-01/cluster1-02)",
+            "port_type": "N",
+            "port_ip_addr": "0.0.0.0",
+            "fabric_port_wwn": "20:04:70:a9:de:ad:00:02",
+            "hard_addr": "0x000000",
+            "permanent_pwwn": "50:0a:09:81:de:ad:00:08",
+            "permanent_vendor": "NetApp",
+            "connected_interface": "fc1/4",
+            "switch_name": "mds-fabric-a",
+            "switch_ip": "192.0.2.22"
+          }
+        }
+      },
+      {
+        "vsan_id": 10,
+        "TABLE_fcns_database": {
+          "ROW_fcns_database": {
+            "fcid": "0x4100a1",
+            "pwwn": "20:00:d0:39:de:ad:00:09",
+            "vendor": null,
+            "device_alias": "n1_FCP0",
+            "nwwn": "20:02:d0:39:de:ad:00:09",
+            "class": "3",
+            "node_ip_addr": "0.0.0.0",
+            "ipa": "ff ff ff ff ff ff ff ff",
+            "TABLE_fc4_types_fc4_features": {
+              "ROW_fc4_types_fc4_features": {
+                "fc4_types": "scsi-fcp",
+                "fc4_features": "target"
+              }
+            },
+            "symbolic_port_name": "NetApp FC Target Port (2800) svm1_fc:n1_FCP0",
+            "symbolic_node_name": "NetApp Vserver svm1_fc",
+            "port_type": "N",
+            "port_ip_addr": "0.0.0.0",
+            "fabric_port_wwn": "20:04:70:a9:de:ad:00:02",
+            "hard_addr": "0x000000",
+            "permanent_pwwn": "50:0a:09:81:de:ad:00:08",
+            "permanent_vendor": "NetApp",
+            "connected_interface": "fc1/4",
+            "switch_name": "mds-fabric-a",
+            "switch_ip": "192.0.2.22"
+          }
+        },
+        "total_number_of_entries": 6
+      }
+    ]
+  }
+}

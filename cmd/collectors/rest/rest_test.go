@@ -1037,6 +1037,258 @@ func TestVolumeExportPolicyLabels(t *testing.T) {
 					assert.True(t, seenSVMs["svm2"])
 				})
 			}
+
+func TestSnapMirrorPolicyLabels(t *testing.T) {
+	// Exercise the production template with the existing test collector.
+	confPath := t.TempDir()
+	if err := os.CopyFS(confPath, os.DirFS("testdata/conf")); err != nil {
+		t.Fatal(err)
+	}
+
+	template, err := os.ReadFile("../../../conf/rest/9.12.0/snapmirror.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	root, err := os.OpenRoot(confPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	// This test exercises REST field collection and endpoint enrichment.
+	// The Snapmirror plugin requires a live client, so disable it only
+	// in the temporary test template.
+	const pluginBlock = "plugins:\n  - Snapmirror\n"
+	if strings.Count(string(template), pluginBlock) != 1 {
+		t.Fatal("unexpected Snapmirror plugin configuration")
+	}
+	testTemplate := strings.Replace(string(template), pluginBlock, "", 1)
+	if err := root.WriteFile("rest/9.12.1/snapmirror.yaml", []byte(testTemplate), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	r := newRest("SnapMirror", "snapmirror.yaml", confPath)
+
+	assert.Equal(t, "api/private/cli/snapmirror", r.Prop.Query)
+	assert.Equal(t, "policy", r.Prop.InstanceLabels["policy"])
+	assert.Equal(t, "policy_type", r.Prop.InstanceLabels["policy_type"])
+	assert.True(t, slices.Contains(r.Fields(r.Prop), "policy"))
+	assert.True(t, slices.Contains(r.Fields(r.Prop), "policy_type"))
+	assert.Equal(t, []string{"destination_path", "relationship_id"}, r.Prop.InstanceKeys)
+
+	if len(r.Endpoints) != 1 {
+		t.Fatalf("expected one existing endpoint, got %d", len(r.Endpoints))
+	}
+	assert.Equal(t, "api/snapmirror/relationships", r.Endpoints[0].Prop.Query)
+
+	exportOptions := r.Params.GetChildS("export_options")
+	if exportOptions == nil {
+		t.Fatal("missing export_options")
+	}
+	instanceLabels := exportOptions.GetChildS("instance_labels")
+	if instanceLabels == nil {
+		t.Fatal("missing instance_labels")
+	}
+	assert.True(t, slices.Contains(instanceLabels.GetAllChildContentS(), "policy"))
+	assert.True(t, slices.Contains(instanceLabels.GetAllChildContentS(), "policy_type"))
+
+	tests := []struct {
+		name       string
+		policy     string
+		wantPolicy string
+	}{
+		{
+			name:       "built-in policy",
+			policy:     `,"policy":"MirrorAllSnapshots"`,
+			wantPolicy: "MirrorAllSnapshots",
+		},
+		{
+			name:       "custom policy",
+			policy:     `,"policy":"LabMirrorPolicy"`,
+			wantPolicy: "LabMirrorPolicy",
+		},
+		{
+			name:       "policy changed",
+			policy:     `,"policy":"LabMirrorPolicyUpdated"`,
+			wantPolicy: "LabMirrorPolicyUpdated",
+		},
+		{
+			name:   "empty policy",
+			policy: `,"policy":""`,
+		},
+		{
+			name:       "policy restored",
+			policy:     `,"policy":"LabMirrorPolicy"`,
+			wantPolicy: "LabMirrorPolicy",
+		},
+		{
+			name: "missing policy",
+		},
+		{
+			name:       "policy restored after omission",
+			policy:     `,"policy":"LabMirrorPolicy"`,
+			wantPolicy: "LabMirrorPolicy",
+		},
+		{
+			name:   "null policy",
+			policy: `,"policy":null`,
+		},
+	}
+
+	// The existing public endpoint enriches relationships by identity.
+	endpointRecords := gjson.Parse(`[
+		{
+			"uuid":"00000000-0000-4000-8000-000000000001",
+			"destination":{"path":"svm2:vol1_dr"},
+			"source":{"cluster":{"name":"cluster1"}}
+		},
+		{
+			"uuid":"00000000-0000-4000-8000-000000000002",
+			"destination":{"path":"svm3:vol1_backup"},
+			"source":{"cluster":{"name":"cluster1"}}
+		}
+	]`).Array()
+
+	// Reuse the collector across polls to detect stale policy labels.
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			records := gjson.Parse(`[
+				{
+					"relationship_id":"00000000-0000-4000-8000-000000000001",
+					"source_path":"svm1:vol1",
+					"source_vserver":"svm1",
+					"source_volume":"vol1",
+					"destination_path":"svm2:vol1_dr",
+					"destination_vserver":"svm2",
+					"destination_volume":"vol1_dr",
+					"policy_type":"async_mirror",
+					"relationship_type":"XDP",
+					"state":"Snapmirrored",
+					"status":"Idle",
+					"healthy":true,
+					"schedule":"hourly",
+					"lag_time":"PT5M",
+					"last_transfer_duration":"PT20S",
+					"last_transfer_size":1048576` + tt.policy + `
+				},
+				{
+					"relationship_id":"00000000-0000-4000-8000-000000000002",
+					"source_path":"svm1:vol1",
+					"source_vserver":"svm1",
+					"source_volume":"vol1",
+					"destination_path":"svm3:vol1_backup",
+					"destination_vserver":"svm3",
+					"destination_volume":"vol1_backup",
+					"policy":"MirrorAndVault",
+					"policy_type":"mirror_vault",
+					"relationship_type":"XDP",
+					"state":"Snapmirrored",
+					"status":"Idle",
+					"healthy":true,
+					"schedule":"daily",
+					"lag_time":"PT10M",
+					"last_transfer_duration":"PT40S",
+					"last_transfer_size":2097152
+				}
+			]`).Array()
+
+			mat := r.Matrix[r.Object]
+			mat.Reset()
+
+			oldInstances := set.New()
+			for key := range mat.GetInstances() {
+				oldInstances.Add(key)
+			}
+
+			count, parseD := r.pollData(records, oldInstances, set.New())
+
+			endpointCalls := 0
+			endpointCount, apiD, endpointParseD := r.ProcessEndPoints(
+				mat,
+				func(e *EndPoint, processBatch func([]gjson.Result, int64) error) error {
+					endpointCalls++
+					assert.Equal(t, "api/snapmirror/relationships", e.Prop.Query)
+					return processBatch(endpointRecords, time.Now().Unix())
+				},
+				oldInstances,
+			)
+
+			r.postPollData(apiD, parseD+endpointParseD, count+endpointCount, oldInstances)
+
+			assert.Equal(t, 1, endpointCalls)
+
+			instances := mat.GetInstances()
+			if len(instances) != 2 {
+				t.Fatalf("expected two relationships, got %d", len(instances))
+			}
+
+			seen := make(map[string]bool)
+
+			for _, instance := range instances {
+				labels := instance.GetLabels()
+
+				assert.Equal(t, "cluster1", labels["source_cluster"])
+				assert.Equal(t, "svm1:vol1", labels["source_location"])
+				assert.Equal(t, "svm1", labels["source_vserver"])
+				assert.Equal(t, "vol1", labels["source_volume"])
+				assert.Equal(t, "XDP", labels["relationship_type"])
+				assert.Equal(t, "true", labels["healthy"])
+				assert.Equal(t, "Snapmirrored", labels["relationship_state"])
+				assert.Equal(t, "Idle", labels["relationship_status"])
+
+				var wantLag, wantDuration, wantSize float64
+
+				id := labels["relationship_id"]
+				switch id {
+				case "00000000-0000-4000-8000-000000000001":
+					assert.Equal(t, tt.wantPolicy, labels["policy"])
+					assert.Equal(t, "async_mirror", labels["policy_type"])
+					assert.Equal(t, "svm2:vol1_dr", labels["destination_location"])
+					assert.Equal(t, "hourly", labels["schedule"])
+
+					if tt.policy == "" {
+						_, exists := labels["policy"]
+						assert.False(t, exists)
+					}
+
+					wantLag, wantDuration, wantSize = 300, 20, 1048576
+
+				case "00000000-0000-4000-8000-000000000002":
+					assert.Equal(t, "MirrorAndVault", labels["policy"])
+					assert.Equal(t, "mirror_vault", labels["policy_type"])
+					assert.Equal(t, "svm3:vol1_backup", labels["destination_location"])
+					assert.Equal(t, "daily", labels["schedule"])
+
+					wantLag, wantDuration, wantSize = 600, 40, 2097152
+
+				default:
+					t.Fatalf("unexpected relationship ID: %q", id)
+				}
+
+				assert.False(t, seen[id])
+				seen[id] = true
+
+				for name, expected := range map[string]float64{
+					"lag_time":               wantLag,
+					"last_transfer_duration": wantDuration,
+					"last_transfer_size":     wantSize,
+				} {
+					metric := mat.GetMetric(name)
+					if metric == nil {
+						t.Fatalf("existing metric %s is missing", name)
+					}
+
+					value, valid := metric.GetValueFloat64(instance)
+					assert.True(t, valid)
+					assert.Equal(t, expected, value)
+				}
+			}
+
+			assert.Equal(t, 2, len(seen))
 		})
 	}
 }

@@ -21,6 +21,8 @@ type Remote struct {
 const (
 	ASAr2 = "asar2"
 	CDOT  = "cdot"
+	MDS   = "mds"
+	NXOS  = "nxos"
 )
 
 func (r Remote) IsZero() bool {
@@ -37,6 +39,10 @@ func (r Remote) IsAFX() bool {
 
 func (r Remote) IsASAr2() bool {
 	return r.Model == ASAr2
+}
+
+func (r Remote) IsMDS() bool {
+	return r.Model == MDS
 }
 
 func NewRemote(results gjson.Result, hasRESTPerf bool) Remote {
