@@ -366,7 +366,9 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 
 	timestamp := curMat.GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
-		return nil, errs.New(errs.ErrConfig, "missing timestamp metric") // @TODO errconfig??
+		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
+		z.Logger.Debug("skip data poll, counters not loaded yet")
+		return nil, nil
 	}
 
 	// for updating metadata
@@ -1093,7 +1095,6 @@ func (z *ZapiPerf) PollCounter() (map[string]*matrix.Matrix, error) {
 		apiD                                     time.Duration
 	)
 
-	z.scalarCounters = make([]string, 0)
 	counters = make(map[string]*node.Node)
 	oldMetrics = set.New()           // current set of metrics, so we can remove from matrix if not updated
 	oldLabels = set.New()            // current set of labels
@@ -1157,6 +1158,8 @@ func (z *ZapiPerf) PollCounter() (map[string]*matrix.Matrix, error) {
 		return nil, errs.New(errs.ErrNoMetric, "no counters in response")
 	}
 
+	// Reset after the response is validated, so a failed poll keeps the previous counters.
+	z.scalarCounters = make([]string, 0)
 	for key, counter := range counters {
 
 		// override counter properties from template

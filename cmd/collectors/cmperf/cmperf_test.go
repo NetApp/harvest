@@ -6,9 +6,30 @@ import (
 	"testing"
 
 	"github.com/netapp/harvest/v2/assert"
+	"github.com/netapp/harvest/v2/cmd/collectors"
 	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
 )
+
+func TestPollDataWorkloadSkipsUntilInstancesLoad(t *testing.T) {
+	c := newTestCmPerf(t)
+	c.Prop.Query = "workload"
+	collectors.EnsureTimestampMetric(c.Matrix[c.Object], c.Logger)
+
+	got, err := c.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+	assert.True(t, c.lastTimestamp.IsZero())
+}
+
+func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	c := newTestCmPerf(t)
+
+	got, err := c.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+	assert.True(t, c.lastTimestamp.IsZero())
+}
 
 func TestCanonicalSamplePeriod(t *testing.T) {
 	tests := []struct {

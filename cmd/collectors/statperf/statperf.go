@@ -421,6 +421,9 @@ func (s *StatPerf) pollCounter(records []gjson.Result, apiD time.Duration) error
 	mat := s.Matrix[s.Object]
 
 	parseT = time.Now()
+	if len(records) == 0 {
+		return errs.New(errs.ErrNoMetric, "no counters in response")
+	}
 	firstRecord := records[0]
 	fr := firstRecord.ClonedString()
 	if fr == "" {
@@ -581,13 +584,17 @@ func (s *StatPerf) PollData() (map[string]*matrix.Matrix, error) {
 		records      []gjson.Result
 	)
 
+	// Skip until PollInstance loads instances; standing by on data would stop PollInstance from running.
 	if s.instanceNames.Size() == 0 {
-		return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
+		s.Logger.Debug("skip data poll, instances not loaded yet")
+		return nil, nil
 	}
 
 	timestamp := s.Matrix[s.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
-		return nil, errs.New(errs.ErrConfig, "missing timestamp metric")
+		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
+		s.Logger.Debug("skip data poll, counters not loaded yet")
+		return nil, nil
 	}
 
 	startTime = time.Now()
@@ -1279,7 +1286,8 @@ func (s *StatPerf) pollInstance(mat *matrix.Matrix, records []gjson.Result, qosW
 		count                            int
 	)
 
-	s.instanceNames = set.New()
+	// Assigned to s.instanceNames after parsing, so a parse error keeps the previous names.
+	instanceNames := set.New()
 	oldInstances = set.New()
 	parseT := time.Now()
 	for key := range mat.GetInstances() {
@@ -1288,6 +1296,9 @@ func (s *StatPerf) pollInstance(mat *matrix.Matrix, records []gjson.Result, qosW
 	oldSize = oldInstances.Size()
 
 	instanceKeys := s.Prop.InstanceKeys
+	if len(records) == 0 {
+		return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
+	}
 	firstRecord := records[0]
 	fr := firstRecord.ClonedString()
 	if fr != "" {
@@ -1321,12 +1332,13 @@ func (s *StatPerf) pollInstance(mat *matrix.Matrix, records []gjson.Result, qosW
 				s.Logger.Error("add instance", slogx.Err(err), slog.String("instanceKey", instanceKey))
 				continue
 			}
-			s.instanceNames.Add(instance.Instance)
+			instanceNames.Add(instance.Instance)
 			if qosWorkloads != nil {
 				s.setQosLabels(qos, inst)
 			}
 		}
 	}
+	s.instanceNames = instanceNames
 
 	if count == 0 {
 		return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")

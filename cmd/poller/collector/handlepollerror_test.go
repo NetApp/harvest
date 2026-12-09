@@ -26,6 +26,153 @@ func newPollErrorCollector(t *testing.T) (*AbstractCollector, *schedule.Task) {
 	return c, s.GetTask("data")
 }
 
+func newMultiTaskCollector(t *testing.T) *AbstractCollector {
+	t.Helper()
+	s := schedule.New()
+	assert.Nil(t, s.NewTaskString("counter", "24h", 0, nil, false, ""))
+	assert.Nil(t, s.NewTaskString("instance", "10m", 0, nil, false, ""))
+	assert.Nil(t, s.NewTaskString("data", "1m", 0, nil, false, ""))
+	return &AbstractCollector{
+		Name:     "ZapiPerf",
+		Object:   "Volume",
+		Logger:   slog.New(slog.DiscardHandler),
+		Schedule: s,
+	}
+}
+
+// succeed mirrors the success branches of Start.
+func succeed(c *AbstractCollector, task *schedule.Task) {
+	if c.Schedule.IsStandBy() {
+		c.Schedule.Recover()
+	}
+	c.taskSucceeded(task)
+}
+
+func TestFailedTaskStatus(t *testing.T) {
+	errA := errors.New("System busy")
+	errB := errors.New("Timeout: Operation")
+	connErr := errs.New(errs.ErrConnection, "connection refused")
+
+	t.Run("another task's success keeps the failure", func(t *testing.T) {
+		c := newMultiTaskCollector(t)
+		instance, data := c.Schedule.GetTask("instance"), c.Schedule.GetTask("data")
+
+		c.handlePollError(instance, errA, time.Second, 1)
+		succeed(c, data)
+		assert.Equal(t, c.Status, uint8(2))
+		assert.Equal(t, c.Message, errA.Error())
+
+		succeed(c, instance)
+		assert.Equal(t, c.Status, uint8(0))
+	})
+
+	t.Run("the task that failed last owns the status", func(t *testing.T) {
+		c := newMultiTaskCollector(t)
+		counter, instance := c.Schedule.GetTask("counter"), c.Schedule.GetTask("instance")
+
+		c.handlePollError(counter, errA, time.Second, 1)
+		c.handlePollError(instance, errB, time.Second, 1)
+		succeed(c, counter)
+		assert.Equal(t, c.Status, uint8(2))
+		assert.Equal(t, c.Message, errB.Error())
+
+		succeed(c, instance)
+		assert.Equal(t, c.Status, uint8(0))
+	})
+
+	t.Run("connection standby recovers", func(t *testing.T) {
+		c := newMultiTaskCollector(t)
+		data := c.Schedule.GetTask("data")
+
+		c.handlePollError(data, connErr, time.Second, 1)
+		assert.Equal(t, c.Status, uint8(1))
+		assert.True(t, c.Schedule.IsStandBy())
+
+		succeed(c, data)
+		assert.False(t, c.Schedule.IsStandBy())
+		assert.Equal(t, c.Status, uint8(0))
+	})
+
+	t.Run("zero value collector", func(t *testing.T) {
+		c, task := newPollErrorCollector(t)
+		c.taskSucceeded(task)
+		assert.Equal(t, c.Status, uint8(0))
+	})
+}
+
+func TestFailedTaskRetry(t *testing.T) {
+	c := newMultiTaskCollector(t)
+	counter, data := c.Schedule.GetTask("counter"), c.Schedule.GetTask("data")
+	pollErr := errors.New("System busy")
+	dueWithin5m := func(task *schedule.Task) bool {
+		return task.NextDue() <= 5*time.Minute && task.NextDue() > 4*time.Minute
+	}
+
+	// Start stands in for task.Run(), which resets the timer before each poll.
+	counter.Start()
+	c.handlePollError(counter, pollErr, time.Second, 1)
+	assert.False(t, c.Schedule.IsStandBy())
+	assert.Equal(t, counter.GetInterval(), 24*time.Hour)
+	assert.True(t, dueWithin5m(counter))
+
+	counter.Start()
+	c.handlePollError(counter, pollErr, time.Second, 1)
+	assert.True(t, dueWithin5m(counter))
+
+	counter.Start()
+	succeed(c, counter)
+	assert.True(t, counter.NextDue() > 23*time.Hour)
+
+	data.Start()
+	c.handlePollError(data, pollErr, time.Second, 1)
+	assert.Equal(t, data.GetInterval(), time.Minute)
+	assert.True(t, data.NextDue() > 50*time.Second)
+
+	// A standby error after a retry stands by for the normal interval.
+	counter.Start()
+	c.handlePollError(counter, pollErr, time.Second, 1)
+	c.handlePollError(counter, errs.New(errs.ErrNoMetric, "no counters"), time.Second, 1)
+	assert.True(t, c.Schedule.IsStandBy())
+	assert.Equal(t, counter.GetInterval(), 24*time.Hour)
+}
+
+// An unknown error during a standby keeps the standby and retries in 5 minutes instead of the standby interval.
+func TestUnknownErrorDuringStandby(t *testing.T) {
+	tests := []struct {
+		name       string
+		standbyErr error
+	}{
+		{name: "connection error", standbyErr: errs.New(errs.ErrConnection, "connection refused")},
+		{name: "permission denied", standbyErr: errs.New(errs.ErrPermissionDenied, "Insufficient privileges", errs.WithErrorNum(errs.ZAPIPermissionDenied))},
+		{name: "no metrics", standbyErr: errs.New(errs.ErrNoMetric, "no counters")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newMultiTaskCollector(t)
+			counter := c.Schedule.GetTask("counter")
+
+			counter.Start()
+			retryDelay := c.handlePollError(counter, tt.standbyErr, time.Second, 1)
+			assert.True(t, c.Schedule.IsStandBy())
+
+			counter.Start()
+			got := c.handlePollError(counter, errors.New("System busy"), time.Second, retryDelay)
+
+			assert.True(t, c.Schedule.IsStandBy())
+			assert.True(t, c.Schedule.IsTaskStandBy(counter))
+			assert.Equal(t, got, retryDelay)
+			assert.Equal(t, c.Status, uint8(2))
+			assert.Equal(t, counter.GetInterval(), 5*time.Minute)
+
+			// Success ends the standby and restores the normal interval.
+			succeed(c, counter)
+			assert.False(t, c.Schedule.IsStandBy())
+			assert.Equal(t, counter.GetInterval(), 24*time.Hour)
+			assert.Equal(t, c.Status, uint8(0))
+		})
+	}
+}
+
 // restFetchErr wraps an ONTAP REST error the way the REST collector returns it from PollData:
 // FetchAllStream adds "error making request" and handleError adds "failed to fetch data".
 func restFetchErr(code errs.OntapRestCode) error {
@@ -54,7 +201,7 @@ func TestHandlePollErrorStatus(t *testing.T) {
 			wantInterval: time.Hour,
 		},
 		{
-			name:         "unknown REST error fails at the normal interval",
+			name:         "unknown REST error fails and keeps a 3m interval, shorter than the 5m retry",
 			err:          unknownRest,
 			wantStatus:   2,
 			wantMessage:  unknownRest.Error(),
@@ -69,7 +216,7 @@ func TestHandlePollErrorStatus(t *testing.T) {
 			wantInterval: time.Hour,
 		},
 		{
-			name:         "unrecognized rejection fails at the normal interval",
+			name:         "unrecognized rejection fails and keeps a 3m interval, shorter than the 5m retry",
 			err:          errs.New(errs.ErrAPIRequestRejected, "Instance name was not set for given object.", errs.WithErrorNum(errs.ZAPIInternalError)),
 			wantStatus:   2,
 			wantMessage:  errs.ErrAPIRequestRejected.Error(),

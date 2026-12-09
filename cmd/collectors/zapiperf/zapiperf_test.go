@@ -297,6 +297,39 @@ func (z *ZapiPerf) testPollInstanceAndData(t *testing.T, pollInstanceFile, pollD
 	}
 }
 
+// Before PollCounter succeeds there is no timestamp metric. PollData skips instead of failing,
+// so the counter task's error stays the reported status.
+func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	z := NewZapiPerf("Lun", "lun.yaml")
+
+	got, err := z.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
+// A failed or empty counter poll keeps the scalar counters, so PollData keeps collecting until the retry.
+func TestPollCounterKeepsCountersOnError(t *testing.T) {
+	z := NewZapiPerf("Lun", "lun.yaml")
+
+	z.testFilePath = "testdata/pollCounter.xml"
+	_, err := z.PollCounter()
+	assert.Nil(t, err)
+	want := len(z.scalarCounters)
+	if want == 0 {
+		t.Fatal("no scalar counters, nothing to protect")
+	}
+
+	z.testFilePath = "testdata/doesNotExist.xml"
+	_, err = z.PollCounter()
+	assert.NotNil(t, err)
+	assert.Equal(t, len(z.scalarCounters), want)
+
+	z.testFilePath = "testdata/pollInstanceEmpty.xml"
+	_, err = z.PollCounter()
+	assert.True(t, errors.Is(err, errs.ErrNoMetric))
+	assert.Equal(t, len(z.scalarCounters), want)
+}
+
 // TestPollInstanceKeepsCacheOnError checks that a failed instance request is propagated instead of
 // being reported as ErrNoInstance, and that it does not wipe the instance cache. Reporting a
 // connection error as ErrNoInstance parks the object for the max of 5m and the instance schedule
