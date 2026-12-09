@@ -290,8 +290,10 @@ func (e *Environment) parsePower(output gjson.Result, envMat *matrix.Matrix) {
 			powerUpMetric.SetValueFloat64(instance, 0)
 		}
 
-		// If actualOut is 0, we don't want to export the other metrics
-		if ps.ActualOut > 0 {
+		// Export the power readings whenever the supply reports a draw above 0 W.
+		// A healthy supply can also report 0 W, e.g. the idle one of a redundant pair. Export that 0 so its usage reads 0%.
+		// A supply that reports 0 W and is not ok, or a switch that does not report the draw, exports no power readings.
+		if ps.ActualOut > 0 || (ps.ReportsDraw && ps.Status == "ok") {
 			powerOutMetric.SetValueFloat64(instance, ps.ActualOut)
 			powerCapacityMetric.SetValueFloat64(instance, ps.TotalCapacity)
 			powerInMetric.SetValueFloat64(instance, ps.ActualIn)
@@ -381,6 +383,7 @@ type PowerSupply struct {
 	ActualOut     float64
 	ActualIn      float64
 	TotalCapacity float64
+	ReportsDraw   bool // ReportsDraw is true when the switch reports actual_out, so a 0 ActualOut is a reading, not a missing value
 }
 
 func NewPowerModel(output gjson.Result, logger *slog.Logger) PowerModel {
@@ -420,6 +423,7 @@ func newPowerModel9KOrMDS(output gjson.Result, logger *slog.Logger) PowerModel {
 			ActualIn:      wattsToFloat(value.Get("actual_input").String(), logger),
 			ActualOut:     wattsToFloat(value.Get("actual_out").String(), logger),
 			TotalCapacity: wattsToFloat(cmp.Or(value.Get("tot_capa").String(), value.Get("watts").String(), value.Get("tot_capacity").String()), logger),
+			ReportsDraw:   value.Get("actual_out").Exists(),
 		})
 		return true
 	})

@@ -35,8 +35,8 @@ func TestNewPowerModel(t *testing.T) {
 			input: "N9K-C9336C-FX2_10.2.3-show-environment.json",
 			want: PowerModel{
 				PowerSupplies: []PowerSupply{
-					{Num: "1", Model: "NXA-PAC-1100W-PE2", Status: "ok", ActualIn: 128, ActualOut: 112, TotalCapacity: 1100},
-					{Num: "2", Model: "NXA-PAC-1100W-PE2", Status: "ok", ActualIn: 148, ActualOut: 132, TotalCapacity: 1100},
+					{Num: "1", Model: "NXA-PAC-1100W-PE2", Status: "ok", ActualIn: 128, ActualOut: 112, TotalCapacity: 1100, ReportsDraw: true},
+					{Num: "2", Model: "NXA-PAC-1100W-PE2", Status: "ok", ActualIn: 148, ActualOut: 132, TotalCapacity: 1100, ReportsDraw: true},
 				},
 				TotalPowerDraw: 244,
 				RedunMode:      "PS-Redundant",
@@ -47,8 +47,8 @@ func TestNewPowerModel(t *testing.T) {
 			input: "MDS-9148V_9.4.5-show-environment.json",
 			want: PowerModel{
 				PowerSupplies: []PowerSupply{
-					{Num: "1", Model: "DS-CAC-500W-E", Status: "ok", ActualIn: 100, ActualOut: 91.5, TotalCapacity: 500},
-					{Num: "2", Model: "DS-CAC-500W-E", Status: "ok", ActualIn: 108, ActualOut: 98.75, TotalCapacity: 500},
+					{Num: "1", Model: "DS-CAC-500W-E", Status: "ok", ActualIn: 100, ActualOut: 91.5, TotalCapacity: 500, ReportsDraw: true},
+					{Num: "2", Model: "DS-CAC-500W-E", Status: "ok", ActualIn: 108, ActualOut: 98.75, TotalCapacity: 500, ReportsDraw: true},
 				},
 				TotalPowerDraw: 190,
 				RedunMode:      "Redundant",
@@ -197,6 +197,27 @@ func TestParsePower_NexusWithoutActualDrawExportsNoCapacity(t *testing.T) {
 	}
 }
 
+func TestParsePower_MDSIdleSupplyExportsZeroDraw(t *testing.T) {
+	// In a redundant pair one healthy MDS power supply can carry no load and report 0 W.
+	// Its power_out must be 0, not missing, so the dashboard shows 0% usage instead of an empty cell.
+	raw := `{"powersup": {"TABLE_ps_info": {"ROW_ps_info": [
+		{"psnum": 1, "model": "DS-CAC-500W-E", "watts": "500.00", "actual_out": "90.25 W", "actual_input": "99.00 W", "status": "Ok"},
+		{"psnum": 2, "model": "DS-CAC-500W-E", "watts": "500.00", "actual_out": "0.00 W", "actual_input": "0.00 W", "status": "Ok"}
+	]}}}`
+
+	e, m := newTestEnvironment(t)
+	e.parsePower(gjson.Parse(raw), m)
+
+	inst := m.GetInstance("2_DS-CAC-500W-E")
+	assert.NotNil(t, inst)
+	want := map[string]float64{"power_up": 1, "power_out": 0, "power_in": 0, "power_capacity": 500}
+	for metric, wantVal := range want {
+		got, ok := m.GetMetric(metric).GetValueFloat64(inst)
+		assert.True(t, ok)
+		assert.Equal(t, got, wantVal)
+	}
+}
+
 func TestParseTemperature_MDS(t *testing.T) {
 	data, err := os.ReadFile("testdata/MDS-9148V_9.4.5-show-environment.json")
 	assert.Nil(t, err)
@@ -278,8 +299,8 @@ func TestMDSDirectorEnvironment(t *testing.T) {
 	gotPower := NewPowerModel(parsed, slog.Default())
 	wantPower := PowerModel{
 		PowerSupplies: []PowerSupply{
-			{Num: "1", Model: "DS-CAC97-3KW", Status: "ok", ActualIn: 287, ActualOut: 231, TotalCapacity: 3000},
-			{Num: "2", Model: "DS-CAC97-3KW", Status: "ok", ActualIn: 267, ActualOut: 220, TotalCapacity: 3000},
+			{Num: "1", Model: "DS-CAC97-3KW", Status: "ok", ActualIn: 287, ActualOut: 231, TotalCapacity: 3000, ReportsDraw: true},
+			{Num: "2", Model: "DS-CAC97-3KW", Status: "ok", ActualIn: 267, ActualOut: 220, TotalCapacity: 3000, ReportsDraw: true},
 		},
 		TotalPowerDraw: 451,
 		RedunMode:      "PS-Redundant",
