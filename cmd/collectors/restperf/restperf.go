@@ -229,6 +229,9 @@ func (r *RestPerf) pollCounter(records []gjson.Result, apiD time.Duration) (map[
 	)
 
 	mat := r.Matrix[r.Object]
+	if len(records) == 0 {
+		return nil, errs.New(errs.ErrNoMetric, "no counters in response")
+	}
 	firstRecord := records[0]
 
 	parseT = time.Now()
@@ -635,7 +638,9 @@ func (r *RestPerf) PollData() (map[string]*matrix.Matrix, error) {
 
 	timestamp := r.Matrix[r.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
-		return nil, errs.New(errs.ErrConfig, "missing timestamp metric")
+		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
+		r.Logger.Debug("skip data poll, counters not loaded yet")
+		return nil, nil
 	}
 
 	startTime = time.Now()

@@ -53,22 +53,23 @@ const Hyphen = "-"
 const AutoResolved = "autoresolved"
 
 type Ems struct {
-	*rest2.Rest    // provides: AbstractCollector, Client, Object, Query, TemplateFn, TemplateType
-	Query          string
-	TemplatePath   string
-	emsProp        map[string][]*emsProp // array is used here to handle same ems written with different ops, matches or exports. Example: arw.volume.state ems with op as disabled or dry-run
-	Filter         []string
-	Fields         []string
-	ReturnTimeOut  *int
-	lastFilterTime int64
-	maxURLSize     int
-	DefaultLabels  []string
-	severityFilter string
-	eventNames     []string                 // consist of all ems events supported
-	bookendEmsMap  map[string]*set.Set      // This is reverse bookend ems map, [Resolving ems]:[Set of Issuing ems]. Using Set here to ensure that it has slice of unique issuing ems
-	resolveAfter   map[string]time.Duration // This is resolve after map, [Issuing ems]:[Duration]. After this duration, ems got auto resolved.
-	batchSize      string
-	walkBudget     time.Duration
+	*rest2.Rest     // provides: AbstractCollector, Client, Object, Query, TemplateFn, TemplateType
+	Query           string
+	TemplatePath    string
+	emsProp         map[string][]*emsProp // array is used here to handle same ems written with different ops, matches or exports. Example: arw.volume.state ems with op as disabled or dry-run
+	Filter          []string
+	Fields          []string
+	ReturnTimeOut   *int
+	lastFilterTime  int64
+	maxURLSize      int
+	DefaultLabels   []string
+	severityFilter  string
+	eventNames      []string                 // consist of all ems events supported
+	instancesLoaded bool                     // set once PollInstance succeeds
+	bookendEmsMap   map[string]*set.Set      // This is reverse bookend ems map, [Resolving ems]:[Set of Issuing ems]. Using Set here to ensure that it has slice of unique issuing ems
+	resolveAfter    map[string]time.Duration // This is resolve after map, [Issuing ems]:[Duration]. After this duration, ems got auto resolved.
+	batchSize       string
+	walkBudget      time.Duration
 }
 
 type Metric struct {
@@ -671,6 +672,7 @@ func (e *Ems) PollInstance() (map[string]*matrix.Matrix, error) {
 	e.Metadata.MustSetValueInt64("parse_time", instanceInst, time.Since(parseT).Microseconds())
 	e.Metadata.MustSetValueUint64("instances", instanceInst, uint64(bookendCacheSize))
 
+	e.instancesLoaded = true
 	return nil, nil
 }
 
@@ -683,6 +685,12 @@ func (e *Ems) PollData() (map[string]*matrix.Matrix, error) {
 		err                  error
 		records              []gjson.Result
 	)
+
+	// Polling without event names would advance lastFilterTime past uncollected events.
+	if !e.instancesLoaded {
+		e.Logger.Debug("skip data poll, event catalog not loaded yet")
+		return nil, nil
+	}
 
 	// Update cache for bookend ems
 	e.updateMatrix(time.Now())

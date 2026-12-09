@@ -267,13 +267,20 @@ func (c *CmPerf) PollData() (map[string]*matrix.Matrix, error) {
 		return nil, errs.New(errs.ErrConfig, "missing timestamp metric")
 	}
 
+	// Workload instances come from PollInstance; skip until it loads them so data does not stand by.
+	isWorkload := isWorkloadObject(c.Prop.Query)
+	if isWorkload && len(c.Matrix[c.Object].GetInstances()) == 0 {
+		c.Logger.Debug("skip data poll, instances not loaded yet")
+		return nil, nil
+	}
+
 	startTime = time.Now()
 	c.RequestMetadata.Reset()
 	prevMat = c.Matrix[c.Object]
 
 	// For workload objects, preserve instances and QoS labels set by PollInstance.
 	// For all other objects, instances are created fresh from the CM2 protobuf.
-	if isWorkloadObject(c.Prop.Query) {
+	if isWorkload {
 		curMat = prevMat.CloneForCollection()
 	} else {
 		curMat = prevMat.CloneMetricTemplate()

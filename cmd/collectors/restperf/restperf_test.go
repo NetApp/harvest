@@ -428,6 +428,22 @@ func TestAllowPartialAggregationSequence(t *testing.T) {
 	runPartialAggregationTests(t, r, "testdata/allowPartialAggregation/", cases)
 }
 
+// Before PollCounter succeeds there is no timestamp metric. PollData skips instead of failing,
+// so the counter task's error stays the reported status.
+func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	r := newRestPerf("SystemNode", "system_node.yaml")
+
+	got, err := r.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
+func TestPollCounterEmptyRecords(t *testing.T) {
+	r := newRestPerf("SystemNode", "system_node.yaml")
+	_, err := r.pollCounter([]gjson.Result{}, 0)
+	assert.True(t, errors.Is(err, errs.ErrNoMetric))
+}
+
 func newRestPerf(object string, path string) *RestPerf {
 	var err error
 	homePath := "../../../"
