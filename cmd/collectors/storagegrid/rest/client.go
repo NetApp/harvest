@@ -144,7 +144,7 @@ func (c *Client) Fetch(request string, result *[]gjson.Result) error {
 // GetGridRest makes a grid API request to the cluster and returns a json response as a []byte
 // see also Fetch
 func (c *Client) GetGridRest(request string) ([]byte, error) {
-	u, err := url.JoinPath(c.baseURL, c.APIPath, request)
+	u, err := url.JoinPath(c.baseURL, c.APIPath, request) //nolint:gosec // request comes from collector templates, not user input
 	if err != nil {
 		return nil, fmt.Errorf("failed to join URL %s err: %w", request, err)
 	}
@@ -153,7 +153,7 @@ func (c *Client) GetGridRest(request string) ([]byte, error) {
 
 // GetMetricQuery makes a metrics API request to the cluster and fills the result argument
 func (c *Client) GetMetricQuery(metric string, result *[]gjson.Result) error {
-	u, err := url.JoinPath(c.baseURL, "/metrics/api/v1/query?query="+metric)
+	u, err := url.JoinPath(c.baseURL, "/metrics/api/v1/query?query="+metric) //nolint:gosec // metric comes from collector templates, not user input
 	if err != nil {
 		return fmt.Errorf("failed to query metric %s err: %w", metric, err)
 	}
@@ -360,7 +360,7 @@ func (c *Client) authorizeURL() (string, error) {
 	if apiPath == "" {
 		apiPath = "/api/v" + DefaultAPIVersion
 	}
-	return url.JoinPath(c.baseURL, apiPath, "authorize")
+	return url.JoinPath(c.baseURL, apiPath, "authorize") //nolint:gosec // apiPath is the sniffed or default API version
 }
 
 func (c *Client) fetchTokenWithAuthRetry() error {

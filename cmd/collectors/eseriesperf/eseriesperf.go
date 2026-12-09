@@ -440,7 +440,7 @@ func (ep *EseriesPerf) pollData(curMat *matrix.Matrix, results []gjson.Result, o
 			ep.Logger.Warn("No results to parse for response array path")
 			return 0, 0
 		}
-		arrayResult := results[0].Get(ep.Prop.ResponseArrayPath)
+		arrayResult := results[0].Get(ep.Prop.ResponseArrayPath) //nolint:gosec // G602 false positive: guarded by the len check above
 		if !arrayResult.Exists() {
 			ep.Logger.Warn("Response array path not found", slog.String("path", ep.Prop.ResponseArrayPath))
 			return 0, 0

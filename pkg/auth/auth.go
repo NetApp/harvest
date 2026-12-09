@@ -499,6 +499,7 @@ func (c *Credentials) Transport(request *http.Request, poller *conf.Poller) (htt
 	}
 
 	if strings.EqualFold(poller.TLSMinVersion, "tls10") {
+		//nolint:gosec // weak suites are intentional: tls10 is an explicit opt-in for legacy clusters
 		transport.TLSClientConfig.CipherSuites = []uint16{
 			// Prefer ECDHE suites, but keep RSA suites for legacy compatibility (TLS 1.0 - 1.2).
 			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,

@@ -212,7 +212,7 @@ func exportFiles(dir string, folder *Folder) error {
 				return err
 			}
 			// creating dashboards with group and other permissions of read are OK
-			if err = os.WriteFile(fp, data, GPerm); err != nil {
+			if err = os.WriteFile(fp, data, GPerm); err != nil { //nolint:gosec // dashboards are meant to be world-readable
 				fmt.Printf("error write to [%s]: %v\n", fp, err)
 				return err
 			}
@@ -1190,7 +1190,7 @@ func writeCustomDashboard(dashboard map[string]any, dir string, file os.DirEntry
 	if err := os.MkdirAll(filepath.Dir(fp), 0750); err != nil {
 		return fmt.Errorf("error makedir [%s]: %w", filepath.Dir(fp), err)
 	}
-	if err = os.WriteFile(fp, data, GPerm); err != nil {
+	if err = os.WriteFile(fp, data, GPerm); err != nil { //nolint:gosec // dashboards are meant to be world-readable
 		return fmt.Errorf("error writing customized dashboard to file %s: %w", fp, err)
 	}
 	fmt.Printf("OK - customized [%s]\n", fp)
