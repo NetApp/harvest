@@ -604,7 +604,7 @@ func generateDescription(dPath string, data []byte, counters map[string]tools.Co
 	// Sorted json
 	result := gjson.GetBytes(data, `@pretty:{"sortKeys":true, "indent":"  ", "width":0}`)
 
-	if err = os.WriteFile(dPath, []byte(result.Raw), grafana.GPerm); err != nil {
+	if err = os.WriteFile(dPath, []byte(result.Raw), grafana.GPerm); err != nil { //nolint:gosec // dashboards are meant to be world-readable
 		log.Fatalf("failed to write dashboard=%s err=%v\n", dPath, err)
 	}
 }
