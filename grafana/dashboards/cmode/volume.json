@@ -593,7 +593,7 @@
       "panels": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Volume details. An Export Policy value of Unknown indicates that the export policy name was not available from the collector.",
+          "description": "Volume details.\n\n`Datacenter:` Datacenter that contains the cluster.\n\n`Cluster:` Cluster that hosts the volume.\n\n`SVM:` Storage virtual machine that owns the volume.\n\n`Volume:` Name of the volume.\n\n`Node:` Node that hosts the volume.\n\n`Aggregate:` Aggregate that hosts the volume.\n\n`Status:` Current status of the volume.\n\n`Tags:` Tags assigned to the volume.\n\n`Size:` Total size of the volume.\n\n`Space Used %:` Percentage of the volume size that is used.\n\n`Logical Space Used:` Logical space used by the volume, without storage efficiency savings.\n\n`Physical Space Used:` Physical space used by the volume, after storage efficiency savings.\n\n`Dedupe Space Saved:` Space saved by deduplication.\n\n`Compression Space Saved:` Space saved by compression.\n\n`Total Space Saved:` Combined space saved by deduplication and compression.\n\n`Junction Path:` Path where the volume is mounted in the SVM namespace.\n\n`Export Policy:` Export policy applied to the volume (Unknown if the export policy name was not available from the collector).\n\n`Clone Parent SVM:` SVM of the parent volume, for a FlexClone volume.\n\n`Clone Parent Volume:` Parent volume, for a FlexClone volume.\n\n`Clone Parent Snapshot:` Snapshot of the parent volume used to create the FlexClone volume.\n\n`Clone Split Estimate:` Estimated space required to split the FlexClone volume from its parent.",
           "fieldConfig": {
             "defaults": {
               "custom": {
