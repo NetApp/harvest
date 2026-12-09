@@ -401,7 +401,7 @@
     },
     {
       "datasource": "${DS_PROMETHEUS}",
-      "description": "This panel displays detail of all the snapmirror relationships from destination side of view.",
+      "description": "This panel displays detail of all the snapmirror relationships from destination side of view.\n\n`Source Cluster:` Cluster that hosts the source of the relationship.\n\n`Source Path:` Source location of the relationship (SVM:volume).\n\n`Destination Cluster:` Cluster that hosts the destination of the relationship.\n\n`Destination Path:` Destination location of the relationship (SVM:volume).\n\n`Relationship Type:` Type of the relationship, such as SnapMirror or SnapVault.\n\n`Group Type:` Type of the object being protected, such as volume, SVM, or consistency group.\n\n`Protection Policy:` Type of the SnapMirror policy applied to the relationship.\n\n`Policy Name:` Name of the SnapMirror policy applied to the relationship (Unknown if S3 bucket replication or not set).\n\n`Relationship Health:` Whether the relationship is healthy. Green for `Yes`, red for `No`.\n\n`Relationship State:` Current state of the relationship, such as snapmirrored or broken-off.\n\n`Relationship Status:` Current transfer status of the relationship, such as idle or transferring.\n\n`Schedule:` Transfer schedule applied to the relationship.\n\n`Size:` Size of the last transfer.\n\n`Lag:` Time elapsed since the last successful transfer.\n\n`Duration:` Duration of the last transfer in seconds.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -756,7 +756,7 @@
           "datasource": "${DS_PROMETHEUS}",
           "editorMode": "code",
           "exemplar": false,
-          "expr": "snapmirror_labels{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",derived_relationship_type!=\"load_sharing\",destination_location=~\".*$ConsistencyGroup\",destination_volume=~\".*$Volume.*\",destination_vserver=~\"$SVM\",relationship_id!=\"\"}",
+          "expr": "label_replace(\n  snapmirror_labels{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",derived_relationship_type!=\"load_sharing\",destination_location=~\".*$ConsistencyGroup\",destination_volume=~\".*$Volume.*\",destination_vserver=~\"$SVM\",relationship_id!=\"\"},\n  \"policy\",\n  \"Unknown\",\n  \"policy\",\n  \"^$\"\n)",
           "format": "table",
           "hide": false,
           "instant": true,
@@ -783,6 +783,7 @@
                 "derived_relationship_type",
                 "group_type",
                 "healthy",
+                "policy",
                 "policy_type",
                 "relationship_status",
                 "schedule",
@@ -816,14 +817,15 @@
             },
             "includeByName": {},
             "indexByName": {
-              "Value #A": 10,
-              "Value #B": 9,
-              "Value #C": 11,
+              "Value #A": 11,
+              "Value #B": 10,
+              "Value #C": 12,
               "cluster": 2,
               "destination_location": 3,
               "destination_volume": 5,
               "group_type": 6,
-              "healthy": 8,
+              "healthy": 9,
+              "policy": 8,
               "policy_type": 7,
               "source_cluster": 0,
               "source_location": 1,
@@ -838,6 +840,7 @@
               "destination_location": "Destination Path",
               "group_type": "Group Type",
               "healthy": "Relationship Health",
+              "policy": "Policy Name",
               "policy_type": "Protection Policy",
               "relationship_state": "Relationship State",
               "relationship_status": "Relationship Status",
