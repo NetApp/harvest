@@ -32,6 +32,7 @@ func TestIsRestErr(t *testing.T) {
 		{name: "API not found", code: 3, sentinel: APINotFound, want: true},
 		{name: "entry does not exist", code: 4, sentinel: EntryNotExist, want: true},
 		{name: "table not found", code: 8585320, sentinel: TableNotFound, want: true},
+		{name: "counter collection disabled", code: 8585360, sentinel: CounterCollectionDisabled, want: true},
 		{name: "CM reject", code: 8585368, sentinel: CMReject, want: true},
 		{
 			name:     "check-in-progress code is not read as not-configured",
