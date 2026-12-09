@@ -109,10 +109,12 @@ type AbstractCollector struct {
 	collectCount uint64                     // count of collected data points
 	// this is different from what the collector will have in its metadata, since this variable
 	// holds count independent of the poll interval of the collector, used to give stats to Poller
-	countMux   *sync.Mutex       // used for atomic access to collectCount
-	Auth       *auth.Credentials // used for authing the collector
-	Remote     conf.Remote
-	statusTask string // task that set the current status
+	countMux *sync.Mutex       // used for atomic access to collectCount
+	Auth     *auth.Credentials // used for authing the collector
+	Remote   conf.Remote
+	// statusTask is the task that set the current status; only its success clears it.
+	// If two tasks fail, the later one owns it, so status can read running until the other retries (<= 5m).
+	statusTask string
 }
 
 func New(name, object string, o *options.Options, params *node.Node, credentials *auth.Credentials, remote conf.Remote) *AbstractCollector {
@@ -726,7 +728,7 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 		c.SetStatus(1, errs.ErrObjectNotAvailable.Error())
 		c.Logger.Info("object not available on cluster, entering standby", slogx.Err(err), slog.String("task", task.Name))
 
-	// Unknown error: report failed and retry in 5 minutes without standby, so other tasks keep collecting.
+	// Unknown error: report failed and retry in 5 minutes. Standby, if any, continues until this task succeeds.
 	default:
 		attrs := append([]any{
 			slogx.Err(err),
@@ -741,7 +743,10 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 		}
 
 		c.SetStatus(2, errMsg)
-		if !c.Schedule.IsStandBy() {
+		if c.Schedule.IsStandBy() {
+			// Retry in 5 minutes instead of the standby interval (e.g., 4s or 24h).
+			c.Schedule.SetStandByMode(task, 5*time.Minute)
+		} else {
 			task.RetryIn(5 * time.Minute)
 		}
 	}

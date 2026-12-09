@@ -22,6 +22,15 @@ func TestPollDataWorkloadSkipsUntilInstancesLoad(t *testing.T) {
 	assert.True(t, c.lastTimestamp.IsZero())
 }
 
+func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	c := newTestCmPerf(t)
+
+	got, err := c.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+	assert.True(t, c.lastTimestamp.IsZero())
+}
+
 func TestCanonicalSamplePeriod(t *testing.T) {
 	tests := []struct {
 		name    string

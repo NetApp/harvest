@@ -136,6 +136,43 @@ func TestFailedTaskRetry(t *testing.T) {
 	assert.Equal(t, counter.GetInterval(), 24*time.Hour)
 }
 
+// An unknown error during a standby keeps the standby and retries in 5 minutes instead of the standby interval.
+func TestUnknownErrorDuringStandby(t *testing.T) {
+	tests := []struct {
+		name       string
+		standbyErr error
+	}{
+		{name: "connection error", standbyErr: errs.New(errs.ErrConnection, "connection refused")},
+		{name: "permission denied", standbyErr: errs.New(errs.ErrPermissionDenied, "Insufficient privileges", errs.WithErrorNum(errs.ZAPIPermissionDenied))},
+		{name: "no metrics", standbyErr: errs.New(errs.ErrNoMetric, "no counters")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newMultiTaskCollector(t)
+			counter := c.Schedule.GetTask("counter")
+
+			counter.Start()
+			retryDelay := c.handlePollError(counter, tt.standbyErr, time.Second, 1)
+			assert.True(t, c.Schedule.IsStandBy())
+
+			counter.Start()
+			got := c.handlePollError(counter, errors.New("System busy"), time.Second, retryDelay)
+
+			assert.True(t, c.Schedule.IsStandBy())
+			assert.True(t, c.Schedule.IsTaskStandBy(counter))
+			assert.Equal(t, got, retryDelay)
+			assert.Equal(t, c.Status, uint8(2))
+			assert.Equal(t, counter.GetInterval(), 5*time.Minute)
+
+			// Success ends the standby and restores the normal interval.
+			succeed(c, counter)
+			assert.False(t, c.Schedule.IsStandBy())
+			assert.Equal(t, counter.GetInterval(), 24*time.Hour)
+			assert.Equal(t, c.Status, uint8(0))
+		})
+	}
+}
+
 // restFetchErr wraps an ONTAP REST error the way the REST collector returns it from PollData:
 // FetchAllStream adds "error making request" and handleError adds "failed to fetch data".
 func restFetchErr(code errs.OntapRestCode) error {
@@ -164,7 +201,7 @@ func TestHandlePollErrorStatus(t *testing.T) {
 			wantInterval: time.Hour,
 		},
 		{
-			name:         "unknown REST error fails at the normal interval",
+			name:         "unknown REST error fails and keeps a 3m interval, shorter than the 5m retry",
 			err:          unknownRest,
 			wantStatus:   2,
 			wantMessage:  unknownRest.Error(),
@@ -179,7 +216,7 @@ func TestHandlePollErrorStatus(t *testing.T) {
 			wantInterval: time.Hour,
 		},
 		{
-			name:         "unrecognized rejection fails at the normal interval",
+			name:         "unrecognized rejection fails and keeps a 3m interval, shorter than the 5m retry",
 			err:          errs.New(errs.ErrAPIRequestRejected, "Instance name was not set for given object.", errs.WithErrorNum(errs.ZAPIInternalError)),
 			wantStatus:   2,
 			wantMessage:  errs.ErrAPIRequestRejected.Error(),

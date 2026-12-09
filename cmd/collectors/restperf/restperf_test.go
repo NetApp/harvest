@@ -438,10 +438,41 @@ func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
 	assert.Nil(t, got)
 }
 
+func TestPollDataWorkloadSkipsUntilInstancesLoad(t *testing.T) {
+	r := newRestPerf("Workload", "workload.yaml")
+	r.Prop.Query = qosQuery
+	collectors.EnsureTimestampMetric(r.Matrix[r.Object], r.Logger)
+
+	got, err := r.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
 func TestPollCounterEmptyRecords(t *testing.T) {
 	r := newRestPerf("SystemNode", "system_node.yaml")
 	_, err := r.pollCounter([]gjson.Result{}, 0)
 	assert.True(t, errors.Is(err, errs.ErrNoMetric))
+}
+
+func TestPollCounterEmptySchemaKeepsCounters(t *testing.T) {
+	tests := []struct {
+		name     string
+		response string
+	}{
+		{name: "empty counter_schemas", response: `{"name": "system:node", "counter_schemas": []}`},
+		{name: "missing counter_schemas", response: `{"name": "system:node"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRestPerf("SystemNode", "system_node.yaml")
+			want := len(r.Prop.Metrics)
+			assert.True(t, want > 0)
+
+			_, err := r.pollCounter([]gjson.Result{gjson.Parse(tt.response)}, 0)
+			assert.True(t, errors.Is(err, errs.ErrNoMetric))
+			assert.Equal(t, len(r.Prop.Metrics), want)
+		})
+	}
 }
 
 func newRestPerf(object string, path string) *RestPerf {
