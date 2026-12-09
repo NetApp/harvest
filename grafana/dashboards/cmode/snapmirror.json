@@ -517,7 +517,7 @@
     },
     {
       "datasource": "${DS_PROMETHEUS}",
-      "description": "This panel displays detail of all the snapmirror relationships from source side of view.",
+      "description": "This panel displays detail of all the snapmirror relationships from source side of view.\n\n`Source Cluster:` Cluster that hosts the source of the relationship.\n\n`Source Path:` Source location of the relationship (SVM:volume).\n\n`Destination Cluster:` Cluster that hosts the destination of the relationship.\n\n`Destination Path:` Destination location of the relationship (SVM:volume).\n\n`Group Type:` Type of the object being protected, such as volume, SVM, or consistency group.\n\n`Health:` Whether the relationship is healthy. Green for `Yes`, red for `No`.\n\n`Protection Policy:` Type of the SnapMirror policy applied to the relationship.\n\n`Policy Name:` Name of the SnapMirror policy applied to the relationship (Unknown if S3 bucket replication or not set).\n\n`Duration:` Duration of the last transfer in seconds.\n\n`Size:` Size of the last transfer.\n\n`Lag:` Time elapsed since the last successful transfer.",
       "fieldConfig": {
         "defaults": {
           "color": {
