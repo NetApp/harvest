@@ -3,6 +3,16 @@ package rest
 import (
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
 	"github.com/google/go-cmp/cmp"
 	"github.com/netapp/harvest/v2/assert"
 	"github.com/netapp/harvest/v2/cmd/collectors"
@@ -15,15 +25,6 @@ import (
 	"github.com/netapp/harvest/v2/pkg/set"
 	"github.com/netapp/harvest/v2/pkg/slice"
 	"github.com/netapp/harvest/v2/third_party/tidwall/gjson"
-	"log/slog"
-	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"slices"
-	"strings"
-	"testing"
-	"time"
 )
 
 const (
@@ -1037,6 +1038,9 @@ func TestVolumeExportPolicyLabels(t *testing.T) {
 					assert.True(t, seenSVMs["svm2"])
 				})
 			}
+		})
+	}
+}
 
 func TestSnapMirrorPolicyLabels(t *testing.T) {
 	// Exercise the production template with the existing test collector.
