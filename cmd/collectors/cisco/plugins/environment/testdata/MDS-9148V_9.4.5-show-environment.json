@@ -1,0 +1,171 @@
+{
+  "powersup": {
+    "voltage_level": 12,
+    "TABLE_ps_info": {
+      "ROW_ps_info": [
+        {
+          "psnum": 1,
+          "model": "DS-CAC-500W-E",
+          "watts": "500.00",
+          "actual_out": "91.50 W",
+          "actual_input": "100.00 W",
+          "amps": "42.00",
+          "status": "Ok"
+        },
+        {
+          "psnum": 2,
+          "model": "DS-CAC-500W-E",
+          "watts": "500.00",
+          "actual_out": "98.75 W",
+          "actual_input": "108.00 W",
+          "amps": "42.00",
+          "status": "Ok"
+        }
+      ]
+    },
+    "TABLE_mod_pow_info": {
+      "ROW_mod_pow_info": {
+        "num": "1",
+        "model": "DS-C9148V-K9-SUP",
+        "watts_requested": "400.00",
+        "amps_requested": "33.00",
+        "watts_allocated": "400.00",
+        "amps_allocated": "33.00",
+        "modstatus": "Powered-Up"
+      }
+    },
+    "power_summary": {
+      "redundancy_mode": "Redundant",
+      "redundancy_oper_mode": "Redundant",
+      "tot_pow_capacity": "500.00 W",
+      "reserve_sup": "400.00 W",
+      "available_pow": "100.00 W",
+      "tot_pow_out_actual_draw": "190.00 W",
+      "tot_pow_in_actual_draw": "208.00 W"
+    }
+  },
+  "TABLE_clock_info": {
+    "ROW_clock_info": {
+      "name": "A",
+      "model": "Clock Module",
+      "hw_ver": "--",
+      "status": "NotSupported",
+      "act_standby": "None"
+    }
+  },
+  "fandetails": {
+    "TABLE_faninfo": {
+      "ROW_faninfo": [
+        {
+          "fanname": "ChassisFan1",
+          "fanmodel": "FAN Module 1",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6020  -  4556"
+        },
+        {
+          "fanname": "ChassisFan2",
+          "fanmodel": "FAN Module 2",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6060  -  4556"
+        },
+        {
+          "fanname": "ChassisFan3",
+          "fanmodel": "FAN Module 3",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6067  -  4584"
+        },
+        {
+          "fanname": "ChassisFan4",
+          "fanmodel": "FAN Module 4",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "6101  -  4537"
+        },
+        {
+          "fanname": "Fan_in_PS1",
+          "fanmodel": "--",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "--"
+        },
+        {
+          "fanname": "Fan_in_PS2",
+          "fanmodel": "--",
+          "fanhwver": "--",
+          "fanstatus": "Ok",
+          "fandirection": "Back to Front",
+          "fanspeed": "--"
+        }
+      ]
+    },
+    "fan_filter_status": "NotSupported"
+  },
+  "TABLE_temp_info": {
+    "ROW_temp_info": [
+      {
+        "mod": "1",
+        "sensor": "Intake1  (s1)",
+        "major_thres": "60",
+        "minor_thres": "45",
+        "cur_temp": "27",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "Intake2  (s2)",
+        "major_thres": "60",
+        "minor_thres": "45",
+        "cur_temp": "28",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "Outlet1  (s3)",
+        "major_thres": "70",
+        "minor_thres": "55",
+        "cur_temp": "30",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "Outlet2  (s4)",
+        "major_thres": "70",
+        "minor_thres": "55",
+        "cur_temp": "34",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "CPU      (s5)",
+        "major_thres": "100",
+        "minor_thres": "83",
+        "cur_temp": "43",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "IOSlice0 (s6)",
+        "major_thres": "125",
+        "minor_thres": "115",
+        "cur_temp": "65",
+        "alarm_status": "Ok"
+      },
+      {
+        "mod": "1",
+        "sensor": "IOSlice1 (s7)",
+        "major_thres": "125",
+        "minor_thres": "115",
+        "cur_temp": "61",
+        "alarm_status": "Ok"
+      }
+    ]
+  }
+}

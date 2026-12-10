@@ -1,0 +1,12 @@
+name:               FCNeighbor
+query:              "show flogi database"
+object:             cisco_fc_neighbor
+
+client_timeout:     2m
+
+plugins:
+  - FCNeighbor:
+      # How often to refresh the fabric name server (show fcns database detail), which lists every
+      # device in the fabric. FLOGI is polled every data poll, and a new login refreshes FCNS early.
+      schedule:
+        - data: 30m  # any duration; rounded to the nearest data poll, e.g. 10m with a 3m poll refreshes every 9m

@@ -1,6 +1,7 @@
 package lldp
 
 import (
+	"context"
 	"fmt"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/rest"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
@@ -12,10 +13,12 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
-	labels = "labels"
+	labels                   = "labels"
+	featureDisabledRetryWait = time.Hour
 )
 
 type LLDP struct {
@@ -24,6 +27,8 @@ type LLDP struct {
 	client         *rest.Client
 	templateObject string // object name from the template
 	RemoteSerial   string
+	skipUntil      time.Time
+	now            func() time.Time
 }
 
 func New(p *plugin.AbstractPlugin) plugin.Plugin {
@@ -61,6 +66,10 @@ func (l *LLDP) Init(remote conf.Remote) error {
 }
 
 func (l *LLDP) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *collector.Metadata, error) {
+	if l.currentTime().Before(l.skipUntil) {
+		return nil, nil, nil
+	}
+
 	data := dataMap[l.Object]
 	l.client.Metadata.Reset()
 
@@ -75,6 +84,14 @@ func (l *LLDP) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *collec
 	output, err := l.client.CLIShowArray(command)
 
 	if err != nil {
+		if rest.IsCommandRejected(err) {
+			l.client.Metadata.NumCalls.Store(1)
+			if l.skipIfLLDPDisabled() {
+				// Return the empty matrix so the exporter stops serving the last poll's neighbors
+				return []*matrix.Matrix{l.matrix}, l.client.Metadata, nil
+			}
+			return nil, l.client.Metadata, fmt.Errorf("failed to fetch data: %w", err)
+		}
 		return nil, nil, fmt.Errorf("failed to fetch data: %w", err)
 	}
 
@@ -87,33 +104,74 @@ func (l *LLDP) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *collec
 	return []*matrix.Matrix{l.matrix}, l.client.Metadata, nil
 }
 
+func (l *LLDP) currentTime() time.Time {
+	if l.now != nil {
+		return l.now()
+	}
+	return time.Now()
+}
+
+// skipIfLLDPDisabled checks whether the LLDP feature is disabled on the switch, where NX-API rejects
+// `show lldp neighbors detail` as an invalid command. Cisco MDS switches ship with LLDP disabled.
+// When LLDP is disabled, collection backs off for featureDisabledRetryWait instead of failing every poll.
+// It backs off only when `show feature` lists LLDP as disabled: when LLDP is enabled or not listed,
+// the command was rejected for another reason, and the caller reports that error.
+func (l *LLDP) skipIfLLDPDisabled() bool {
+	featureOutput, err := l.client.CLIShow("show feature")
+	l.client.Metadata.NumCalls.Add(1) // counted even when it fails, since the request was made
+	if err != nil {
+		return false
+	}
+	l.client.Metadata.BytesRx.Add(uint64(len(featureOutput.Raw)))
+
+	body := featureOutput.Get("output.body")
+	enabled, listed := rest.FeatureStatus(body, "lldp")
+	if enabled {
+		return false
+	}
+	if !listed {
+		if l.SLogger.Enabled(context.Background(), slog.LevelDebug) {
+			l.SLogger.Debug(
+				"show feature does not list LLDP; not treating the rejected LLDP command as a disabled feature",
+				slog.Any("bodyKeys", rest.BodyKeys(body)),
+			)
+		}
+		return false
+	}
+
+	l.skipUntil = l.currentTime().Add(featureDisabledRetryWait)
+	l.SLogger.Info(
+		"LLDP feature is not enabled on the switch; skipping LLDP collection",
+		slog.Duration("retryAfter", featureDisabledRetryWait),
+	)
+	return true
+}
+
 func (l *LLDP) parseLLDP(output gjson.Result, mat *matrix.Matrix) {
-
-	rowQuery := "output.body.TABLE_nbor_detail.ROW_nbor_detail"
-
-	var models []Model
+	const rowQuery = "output.body.TABLE_nbor_detail.ROW_nbor_detail"
 
 	rows := output.Get(rowQuery)
-
 	if !rows.Exists() {
-		l.SLogger.Warn("Unable to parse LLDP because rows are missing", slog.String("query", rowQuery))
+		// The command succeeded, so a body without the neighbor table means the switch has no LLDP neighbors.
+		if l.SLogger.Enabled(context.Background(), slog.LevelDebug) {
+			l.SLogger.Debug(
+				"No LLDP neighbors",
+				slog.String("query", rowQuery),
+				slog.Any("bodyKeys", rest.BodyKeys(output.Get("output.body"))),
+			)
+		}
 		return
 	}
 
-	rows.ForEach(func(_, value gjson.Result) bool {
-		lldpModel := NewLLDPModel(value)
-		models = append(models, lldpModel)
-		return true
-	})
-
 	labelsMetric := mat.MustGetMetric(labels)
 
-	for _, model := range models {
+	rest.ForEachRow(rows, func(value gjson.Result) bool {
+		model := NewLLDPModel(value)
 		instanceKey := model.ChassisID + "-" + model.LocalPort
 		instance, err := mat.NewInstance(instanceKey)
 		if err != nil {
 			l.SLogger.Warn("Failed to create lldp instance", slog.String("key", instanceKey), slogx.Err(err))
-			continue
+			return true
 		}
 
 		instance.SetLabel("remote_name", model.RemoteName)
@@ -125,7 +183,8 @@ func (l *LLDP) parseLLDP(output gjson.Result, mat *matrix.Matrix) {
 		instance.SetLabel("local_platform", l.RemoteSerial)
 
 		labelsMetric.SetValueFloat64(instance, 1.0)
-	}
+		return true
+	})
 }
 
 type Model struct {
@@ -165,53 +224,68 @@ func NewLLDPModel(output gjson.Result) Model {
 	return m
 }
 
+func lldpCapabilityName(c byte) string {
+	switch c {
+	case 'R':
+		return "Router"
+	case 'B':
+		return "Bridge"
+	case 'T':
+		return "Telephone"
+	case 'C':
+		return "DOCSIS Cable Device"
+	case 'W':
+		return "WLAN Access Point"
+	case 'P':
+		return "Repeater"
+	case 'S':
+		return "Station"
+	case 'O':
+		return "Other"
+	default:
+		return ""
+	}
+}
+
+func isUpperAlpha(s string) bool {
+	for i := range len(s) {
+		if s[i] < 'A' || s[i] > 'Z' {
+			return false
+		}
+	}
+	return s != ""
+}
+
 func lldpCapabilities(capStr string) []string {
 	// show lldp neighbors detail
-	// "system_capability" : "B, R",
+	// Nexus: "B, R"; MDS: "BR"
 	// Capability codes:
 	//  (R) Router, (B) Bridge, (T) Telephone, (C) DOCSIS Cable Device
 	//  (W) WLAN Access Point, (P) Repeater, (S) Station, (O) Other
+	var capabilities []string
 
-	var (
-		capabilities []string
-		code         string
-	)
-
-	splits := strings.SplitSeq(capStr, ",")
-	for split := range splits {
-		letter := strings.TrimSpace(split)
-		// Ignore empty strings
-		if letter == "" {
+	for split := range strings.SplitSeq(capStr, ",") {
+		token := strings.TrimSpace(split)
+		if token == "" {
 			continue
 		}
 
-		switch letter {
-		case "R":
-			code = "Router"
-		case "B":
-			code = "Bridge"
-		case "T":
-			code = "Telephone"
-		case "C":
-			code = "DOCSIS Cable Device"
-		case "W":
-			code = "WLAN Access Point"
-		case "P":
-			code = "Repeater"
-		case "S":
-			code = "Station"
-		case "O":
-			code = "Other"
-		default:
-			code = fmt.Sprintf("Unknown (%s)", letter)
+		if !isUpperAlpha(token) {
+			capabilities = append(capabilities, fmt.Sprintf("Unknown (%s)", token))
+			continue
 		}
 
-		if code != "" {
-			capabilities = append(capabilities, code)
+		// Cisco MDS concatenates single-letter capability codes without commas, e.g. "BR"
+		for i := range len(token) {
+			if name := lldpCapabilityName(token[i]); name != "" {
+				capabilities = append(capabilities, name)
+			} else {
+				capabilities = append(capabilities, fmt.Sprintf("Unknown (%c)", token[i]))
+			}
 		}
 	}
 
 	slices.Sort(capabilities)
 
-	return capabilities
+	return slices.Compact(capabilities)
 }

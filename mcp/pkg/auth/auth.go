@@ -231,7 +231,7 @@ func createHTTPClient(config TSDBConfig) *http.Client {
 
 	// Apply insecure TLS setting if configured (overrides certificate verification)
 	if config.Auth.InsecureSkipTLS {
-		tlsConfig.InsecureSkipVerify = true
+		tlsConfig.InsecureSkipVerify = true //nolint:gosec // explicit opt-in via InsecureSkipTLS
 		logger.Debug("TLS certificate verification disabled")
 	}
 

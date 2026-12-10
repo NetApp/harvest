@@ -11,9 +11,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/netapp/harvest/v2/assert"
 	"github.com/netapp/harvest/v2/pkg/auth"
 	"github.com/netapp/harvest/v2/pkg/collector"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/third_party/tidwall/gjson"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -22,26 +24,28 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 	return f(r)
 }
 
-func TestClientGetPlainRestConcurrent(t *testing.T) {
-	credentials := auth.NewCredentials(&conf.Poller{
-		Name:     "test",
-		Addr:     "cluster.example",
-		Username: "user",
-		Password: "pass",
-	}, slog.Default())
-
-	client := &Client{
+func newStaticClient(body string) *Client {
+	return &Client{
 		client: &http.Client{Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: http.StatusOK,
-				Body:       io.NopCloser(strings.NewReader(`{"records":[],"num_records":0}`)),
+				Body:       io.NopCloser(strings.NewReader(body)),
 				Header:     make(http.Header),
 			}, nil
 		})},
 		Logger:  slog.Default(),
 		baseURL: "https://cluster.example/",
-		auth:    credentials,
+		auth: auth.NewCredentials(&conf.Poller{
+			Name:     "test",
+			Addr:     "cluster.example",
+			Username: "user",
+			Password: "pass",
+		}, slog.Default()),
 	}
+}
+
+func TestClientGetPlainRestConcurrent(t *testing.T) {
+	client := newStaticClient(`{"records":[],"num_records":0}`)
 	metadata := &collector.Metadata{}
 
 	const workers = 32
@@ -126,4 +130,40 @@ func TestClientPostRestAuthRetryReplaysBody(t *testing.T) {
 	if bodies[1] != expectedBody {
 		t.Fatalf("retried request body = %q, want %q", bodies[1], expectedBody)
 	}
+}
+
+// gjson.ParseBytesNoCopy does not copy, so parsed values point into the response bytes.
+// That is only safe while every response is a fresh slice that nothing else writes to.
+// This test fails if the client ever pools or reuses response buffers, for example through a sync.Pool.
+func TestClient_ReturnsFreshSlicePerRequest(t *testing.T) {
+	const body = `{"records":[{"name":"vol1"}],"num_records":1}`
+	client := newStaticClient(body)
+
+	t.Run("GetRest", func(t *testing.T) {
+		a, err := client.GetRest(nil, "api/storage/volumes")
+		assert.Nil(t, err)
+		name := gjson.ParseBytesNoCopy(a).Get("records.0.name").String()
+
+		b, err := client.GetRest(nil, "api/storage/volumes")
+		assert.Nil(t, err)
+
+		clear(b)
+
+		assert.Equal(t, name, "vol1")
+		assert.Equal(t, string(a), body)
+	})
+
+	t.Run("PostRest", func(t *testing.T) {
+		a, err := client.PostRest(nil, "api/private/cli", []byte(`{}`))
+		assert.Nil(t, err)
+		name := gjson.ParseBytesNoCopy(a).Get("records.0.name").String()
+
+		b, err := client.PostRest(nil, "api/private/cli", []byte(`{}`))
+		assert.Nil(t, err)
+
+		clear(b)
+
+		assert.Equal(t, name, "vol1")
+		assert.Equal(t, string(a), body)
+	})
 }
