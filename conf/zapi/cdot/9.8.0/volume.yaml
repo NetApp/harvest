@@ -16,6 +16,8 @@ counters:
         - shrink-threshold-percent
     - volume-comp-aggr-attributes:
         - ^tiering-policy                             => tiering_policy
+    - volume-export-attributes:
+        - ^policy                                     => export_policy
     - volume-id-attributes:
         - ^^instance-uuid                             => uuid
         - ^containing-aggregate-uuid                  => aggrUuid
@@ -128,6 +130,7 @@ export_options:
     - autosize_mode
     - clone_parent_svm
     - clone_parent_volume
+    - export_policy
     - isDestinationCloud
     - isDestinationOntap
     - isEncrypted

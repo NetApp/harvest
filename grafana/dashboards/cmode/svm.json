@@ -5404,6 +5404,107 @@
           ],
           "title": "Virus Scan Connections Active",
           "type": "timeseries"
+        },
+        {
+          "datasource": "${DS_PROMETHEUS}",
+          "description": "Unknown means the setting was not reported. These settings do not change compliance scoring.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "custom": {
+                "align": "left",
+                "displayMode": "auto",
+                "filterable": true
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 46
+          },
+          "id": 632,
+          "options": {
+            "showHeader": true,
+            "sortBy": []
+          },
+          "pluginVersion": "8.1.8",
+          "targets": [
+            {
+              "exemplar": false,
+              "expr": "label_replace(\n  label_replace(\n    label_replace(\n      label_replace(\n        label_replace(\n          svm_labels{cifs_protocol_enabled=\"true\",cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",svm=~\"$SVM\"},\n          \"cifs_server\",\n          \"Unknown\",\n          \"cifs_server\",\n          \"^$\"\n        ),\n        \"auth_style\",\n        \"Unknown\",\n        \"auth_style\",\n        \"^$\"\n      ),\n      \"cifs_domain\",\n      \"Unknown\",\n      \"cifs_domain\",\n      \"^$\"\n    ),\n    \"domain_workgroup\",\n    \"Unknown\",\n    \"domain_workgroup\",\n    \"^$\"\n  ),\n  \"organizational_unit\",\n  \"Unknown\",\n  \"organizational_unit\",\n  \"^$\"\n)",
+              "format": "table",
+              "instant": true,
+              "interval": "",
+              "legendFormat": "",
+              "refId": "A"
+            }
+          ],
+          "title": "CIFS Active Directory Details",
+          "transformations": [
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "datacenter",
+                    "cluster",
+                    "svm",
+                    "cifs_server",
+                    "auth_style",
+                    "cifs_domain",
+                    "domain_workgroup",
+                    "organizational_unit"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "auth_style": 4,
+                  "cifs_domain": 5,
+                  "cifs_server": 3,
+                  "cluster": 1,
+                  "datacenter": 0,
+                  "domain_workgroup": 6,
+                  "organizational_unit": 7,
+                  "svm": 2
+                },
+                "renameByName": {
+                  "auth_style": "Authentication Style",
+                  "cifs_domain": "AD Domain",
+                  "cifs_server": "CIFS Server",
+                  "cluster": "Cluster",
+                  "datacenter": "Datacenter",
+                  "domain_workgroup": "Domain / Workgroup",
+                  "organizational_unit": "Organizational Unit",
+                  "svm": "SVM"
+                }
+              }
+            }
+          ],
+          "type": "table"
         }
       ],
       "title": "CIFS",

@@ -9,6 +9,8 @@ import (
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/third_party/tidwall/gjson"
 	"log/slog"
+	"math"
+	"strconv"
 	"strings"
 )
 
@@ -90,91 +92,106 @@ func (o *Optic) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *colle
 }
 
 func (o *Optic) parseOptic(output gjson.Result, opticMat *matrix.Matrix) {
-
-	var models []Model
-
-	rowQuery := "output.body.TABLE_interface.ROW_interface"
+	const (
+		rowQuery    = "output.body.TABLE_interface.ROW_interface"
+		mdsRowQuery = "output.body.TABLE_interface_trans.ROW_interface_trans" // Cisco MDS
+	)
 
 	rows := output.Get(rowQuery)
-
 	if !rows.Exists() {
-		o.SLogger.Warn("Unable to parse optics because rows are missing", slog.String("query", rowQuery))
-		return
+		rows = output.Get(mdsRowQuery)
 	}
 
-	rows.ForEach(func(_, value gjson.Result) bool {
-		opticModel := NewOpticModel(value)
-		// Skip empty models
-		if opticModel.Name == "" {
-			return true
-		}
-		models = append(models, opticModel)
-		return true
-	})
+	if !rows.Exists() {
+		o.SLogger.Warn("Unable to parse optics because rows are missing", slog.Any("queries", []string{rowQuery, mdsRowQuery}))
+		return
+	}
 
 	rxMetric := opticMat.MustGetMetric(rx)
 	txMetric := opticMat.MustGetMetric(tx)
 
-	for _, model := range models {
-		instanceKey := model.Name
+	rest.ForEachRow(rows, func(value gjson.Result) bool {
+		model := NewOpticModel(value)
+		if model.Name == "" {
+			return true
+		}
 
-		instance, err := opticMat.NewInstance(instanceKey)
+		instance, err := opticMat.NewInstance(model.Name)
 		if err != nil {
-			o.SLogger.Warn("Failed to create instance", slog.String("key", instanceKey))
-			continue
+			o.SLogger.Warn("Failed to create instance", slog.String("key", model.Name))
+			return true
 		}
 
 		instance.SetLabel("interface", model.Name)
-
-		rxMetric.SetValueFloat64(instance, model.RxPower)
-		txMetric.SetValueFloat64(instance, model.TxPower)
-	}
+		if model.HasRx {
+			rxMetric.SetValueFloat64(instance, model.RxPower)
+		}
+		if model.HasTx {
+			txMetric.SetValueFloat64(instance, model.TxPower)
+		}
+		return true
+	})
 }
 
 type Model struct {
 	Name    string
 	RxPower float64
 	TxPower float64
+	HasRx   bool
+	HasTx   bool
 }
 
 func NewOpticModel(output gjson.Result) Model {
+	nameResult := output.Get("interface")
+	reading := output
 
-	var m Model
-
-	// NX-API version 7.X returns optics data inline while later versions return a nested structure under TABLE_lane.ROW_lane
-
-	list := output.Get("TABLE_lane.ROW_lane")
-	if list.Exists() {
-		list.ForEach(func(_, value gjson.Result) bool {
-			rxVal := value.Get("rx_pwr")
-			if rxVal.Exists() {
-				m.Name = strings.TrimSpace(output.Get("interface").ClonedString())
-				m.RxPower = rxVal.Float()
-			}
-
-			txVal := value.Get("tx_pwr")
-			if txVal.Exists() {
-				m.Name = strings.TrimSpace(output.Get("interface").ClonedString())
-				m.TxPower = txVal.Float()
-			}
-
-			return false // Stop iterating after the first element
-		})
-		return m
+	if !nameResult.Exists() {
+		// Cisco MDS uses interface_sfp, nests the readings under TABLE_calib, and reports them with units, e.g. "-0.37 dBm".
+		// A port without an SFP has no TABLE_calibration and returns an empty model.
+		nameResult = output.Get("interface_sfp")
+		reading = firstRow(output.Get("TABLE_calib.ROW_calib"))
+		reading = firstRow(reading.Get("TABLE_calibration.ROW_calibration"))
+		reading = firstRow(reading.Get("TABLE_detail.ROW_detail"))
+	} else if list := output.Get("TABLE_lane.ROW_lane"); list.Exists() {
+		// NX-API version 7.X returns optics data inline while later versions return a nested structure under TABLE_lane.ROW_lane
+		reading = firstRow(list)
 	}
 
-	rxVal := output.Get("rx_pwr")
-	name := strings.TrimSpace(output.Get("interface").ClonedString())
-	if rxVal.Exists() {
-		m.Name = name
-		m.RxPower = rxVal.Float()
+	rxPower, hasRx := dBm(reading.Get("rx_pwr").String())
+	txPower, hasTx := dBm(reading.Get("tx_pwr").String())
+	if !hasRx && !hasTx {
+		return Model{}
 	}
 
-	txVal := output.Get("tx_pwr")
-	if txVal.Exists() {
-		m.Name = name
-		m.TxPower = txVal.Float()
+	return Model{
+		Name:    strings.Clone(strings.TrimSpace(nameResult.String())),
+		RxPower: rxPower,
+		TxPower: txPower,
+		HasRx:   hasRx,
+		HasTx:   hasTx,
 	}
+}
 
-	return m
+// firstRow returns the first row of a ROW_ value. NX-API returns a ROW_ value as an
+// object when there is one row and as an array when there are more, or always as an
+// array with cli_show_array.
+func firstRow(row gjson.Result) gjson.Result {
+	if row.IsArray() {
+		return row.Get("0")
+	}
+	return row
+}
+
+// dBm parses an optic power reading such as "-0.37 dBm" or "-2.29".
+// Missing or non-numeric strings such as "" or "N/A" return false so they are not exported as 0 dBm (1 mW).
+func dBm(s string) (float64, bool) {
+	trimmed := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "dBm"))
+	if trimmed == "" {
+		return 0, false
+	}
+	f, err := strconv.ParseFloat(trimmed, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		return 0, false
+	}
+	return f, true
 }

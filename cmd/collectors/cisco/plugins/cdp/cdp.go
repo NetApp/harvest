@@ -1,6 +1,8 @@
 package cdp
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"github.com/netapp/harvest/v2/cmd/collectors/cisco/rest"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
@@ -85,37 +87,37 @@ func (c *CDP) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *collect
 }
 
 func (c *CDP) parseCDP(output gjson.Result, mat *matrix.Matrix) {
-
-	rowQuery := "output.body.TABLE_cdp_neighbor_detail_info.ROW_cdp_neighbor_detail_info"
-
-	var models []Model
+	const rowQuery = "output.body.TABLE_cdp_neighbor_detail_info.ROW_cdp_neighbor_detail_info"
 
 	rows := output.Get(rowQuery)
-
 	if !rows.Exists() {
-		c.SLogger.Warn("Unable to parse CDP because rows are missing", slog.String("query", rowQuery))
+		// The command succeeded, so a body without the neighbor table means the switch has no CDP neighbors,
+		// e.g. a Cisco MDS switch whose only CDP-capable port is mgmt0.
+		if c.SLogger.Enabled(context.Background(), slog.LevelDebug) {
+			c.SLogger.Debug(
+				"No CDP neighbors",
+				slog.String("query", rowQuery),
+				slog.Any("bodyKeys", rest.BodyKeys(output.Get("output.body"))),
+			)
+		}
 		return
 	}
 
-	rows.ForEach(func(_, value gjson.Result) bool {
-		cdpModel := NewCDPModel(value)
-		models = append(models, cdpModel)
-		return true
-	})
-
 	labelsMetric := mat.MustGetMetric(labels)
+	localPlatform := c.client.Remote().Serial
 
-	for _, model := range models {
+	rest.ForEachRow(rows, func(value gjson.Result) bool {
+		model := NewCDPModel(value)
 		instanceKey := model.RemoteName + "-" + model.RemotePort + "-" + model.LocalPort
 		instance, err := mat.NewInstance(instanceKey)
 		if err != nil {
 			c.SLogger.Warn("Failed to create cdp instance", slog.String("key", instanceKey))
-			continue
+			return true
 		}
 
 		instance.SetLabel("capabilities", strings.Join(model.Capabilities, ","))
 		instance.SetLabel("local_interface_mac", model.LocalInterfaceMAC)
-		instance.SetLabel("local_platform", c.client.Remote().Serial)
+		instance.SetLabel("local_platform", localPlatform)
 		instance.SetLabel("local_port", model.LocalPort)
 		instance.SetLabel("remote_interface_mac", model.RemoteInterfaceMAC)
 		instance.SetLabel("remote_name", model.RemoteName)
@@ -124,7 +126,8 @@ func (c *CDP) parseCDP(output gjson.Result, mat *matrix.Matrix) {
 		instance.SetLabel("remote_version", model.RemoteVersion)
 
 		labelsMetric.SetValueFloat64(instance, 1.0)
-	}
+		return true
+	})
 }
 
 type Model struct {
@@ -146,21 +149,17 @@ func NewCDPModel(output gjson.Result) Model {
 	m.RemoteName = output.Get("device_id").ClonedString()
 	m.RemotePlatform = output.Get("platform_id").ClonedString()
 	m.RemotePort = output.Get("port_id").ClonedString()
-	m.LocalPort = output.Get("intf_id").ClonedString()
+	// Cisco MDS uses interface instead of intf_id
+	m.LocalPort = strings.Clone(cmp.Or(output.Get("intf_id").String(), output.Get("interface").String()))
 	m.TTL = output.Get("ttl").Int()
 	m.RemoteVersion = output.Get("version").ClonedString()
 	m.LocalInterfaceMAC = output.Get("local_intf_mac").ClonedString()
 	m.RemoteInterfaceMAC = output.Get("remote_intf_mac").ClonedString()
 
-	caps := output.Get("capability")
-	if caps.IsArray() {
-		caps.ForEach(func(_, value gjson.Result) bool {
-			m.Capabilities = append(m.Capabilities, value.String())
-			return true
-		})
-	} else if caps.Exists() {
-		m.Capabilities = []string{caps.ClonedString()}
-	}
+	rest.ForEachRow(output.Get("capability"), func(value gjson.Result) bool {
+		m.Capabilities = append(m.Capabilities, value.ClonedString())
+		return true
+	})
 
 	slices.Sort(m.Capabilities)
 

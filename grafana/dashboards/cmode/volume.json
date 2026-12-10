@@ -593,7 +593,7 @@
       "panels": [
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Volume details.",
+          "description": "Volume details.\n\n`Datacenter:` Datacenter that contains the cluster.\n\n`Cluster:` Cluster that hosts the volume.\n\n`SVM:` Storage virtual machine that owns the volume.\n\n`Volume:` Name of the volume.\n\n`Node:` Node that hosts the volume.\n\n`Aggregate:` Aggregate that hosts the volume.\n\n`Status:` Current status of the volume.\n\n`Tags:` Tags assigned to the volume.\n\n`Size:` Total size of the volume.\n\n`Space Used %:` Percentage of the volume size that is used.\n\n`Logical Space Used:` Logical space used by the volume, without storage efficiency savings.\n\n`Physical Space Used:` Physical space used by the volume, after storage efficiency savings.\n\n`Dedupe Space Saved:` Space saved by deduplication.\n\n`Compression Space Saved:` Space saved by compression.\n\n`Total Space Saved:` Combined space saved by deduplication and compression.\n\n`Junction Path:` Path where the volume is mounted in the SVM namespace.\n\n`Export Policy:` Export policy applied to the volume (Unknown if the export policy name was not available from the collector).\n\n`Clone Parent SVM:` SVM of the parent volume, for a FlexClone volume.\n\n`Clone Parent Volume:` Parent volume, for a FlexClone volume.\n\n`Clone Parent Snapshot:` Snapshot of the parent volume used to create the FlexClone volume.\n\n`Clone Split Estimate:` Estimated space required to split the FlexClone volume from its parent.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -933,7 +933,7 @@
           "pluginVersion": "8.1.8",
           "targets": [
             {
-              "expr": "label_join(\n  volume_labels{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",junction_path=~\"$Junction\",style!=\"flexgroup_constituent\",svm=~\"$SVM\",tags=~\".*$Tag.*\",volume=~\"$Volume\"},\n  \"unique_id\",\n  \"-\",\n  \"datacenter\",\n  \"cluster\",\n  \"svm\",\n  \"volume\"\n)",
+              "expr": "label_replace(\n  label_join(\n    volume_labels{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",junction_path=~\"$Junction\",style!=\"flexgroup_constituent\",svm=~\"$SVM\",tags=~\".*$Tag.*\",volume=~\"$Volume\"},\n    \"unique_id\",\n    \"-\",\n    \"datacenter\",\n    \"cluster\",\n    \"svm\",\n    \"volume\"\n  ),\n  \"export_policy\",\n  \"Unknown\",\n  \"export_policy\",\n  \"^$\"\n)",
               "format": "table",
               "instant": true,
               "interval": "",
@@ -1063,6 +1063,7 @@
                     "clone_parent_snapshot",
                     "clone_parent_svm",
                     "clone_parent_volume",
+                    "export_policy",
                     "junction_path",
                     "node",
                     "svm",
@@ -1160,13 +1161,14 @@
                   "Value #G": 14,
                   "Value #H": 10,
                   "Value #I": 11,
-                  "Value #J": 19,
+                  "Value #J": 20,
                   "aggr": 5,
-                  "clone_parent_snapshot": 18,
-                  "clone_parent_svm": 16,
-                  "clone_parent_volume": 17,
+                  "clone_parent_snapshot": 19,
+                  "clone_parent_svm": 17,
+                  "clone_parent_volume": 18,
                   "cluster": 1,
                   "datacenter": 0,
+                  "export_policy": 16,
                   "junction_path": 15,
                   "node": 4,
                   "svm": 2,
@@ -1185,6 +1187,7 @@
                   "clone_parent_snapshot": "Clone Parent Snapshot",
                   "clone_parent_svm": "Clone Parent SVM",
                   "clone_parent_volume": "Clone Parent Volume",
+                  "export_policy": "Export Policy",
                   "junction_path": "Junction Path",
                   "tags": "Tags"
                 }

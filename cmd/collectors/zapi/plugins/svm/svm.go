@@ -35,7 +35,7 @@ type SVM struct {
 	cifsProtocols  map[string]CifsSecurity
 	nsswitchInfo   map[string]Nsswitch
 	nisInfo        map[string]string
-	cifsEnabled    map[string]bool
+	cifsServers    map[string]CifsServer
 	nfsEnabled     map[string]string
 	sshData        map[string]SSHInfo
 	iscsiAuth      map[string]string
@@ -56,9 +56,22 @@ type Fpolicy struct {
 }
 
 type CifsSecurity struct {
-	cifsNtlmEnabled string
-	smbEncryption   string
-	smbSigning      string
+	cifsNtlmEnabled       string
+	smbEncryption         string
+	smbSigning            string
+	aesEncryption         string
+	adLdapSessionSecurity string
+	adLdapUseLdaps        string
+	adLdapStartTLS        string
+}
+
+type CifsServer struct {
+	enabled            bool
+	authStyle          string
+	server             string
+	domain             string
+	domainWorkgroup    string
+	organizationalUnit string
 }
 
 type SSHInfo struct {
@@ -91,7 +104,7 @@ func (s *SVM) Init(remote conf.Remote) error {
 	s.cifsProtocols = make(map[string]CifsSecurity)
 	s.nsswitchInfo = make(map[string]Nsswitch)
 	s.nisInfo = make(map[string]string)
-	s.cifsEnabled = make(map[string]bool)
+	s.cifsServers = make(map[string]CifsServer)
 	s.nfsEnabled = make(map[string]string)
 	s.sshData = make(map[string]SSHInfo)
 	s.iscsiAuth = make(map[string]string)
@@ -153,10 +166,10 @@ func (s *SVM) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *collect
 			}
 		}
 
-		// invoke cifs-server-get-iter zapi and get cifsenabled info
-		if s.cifsEnabled, err = s.GetCifsEnabled(); err != nil {
+		// invoke cifs-server-get-iter zapi and get CIFS server details
+		if s.cifsServers, err = s.GetCifsServers(); err != nil {
 			if !errors.Is(err, errs.ErrNoInstance) {
-				s.SLogger.Error("Failed to collect cifsenabled info", slogx.Err(err))
+				s.SLogger.Error("Failed to collect CIFS server details", slogx.Err(err))
 			}
 		}
 
@@ -241,7 +254,8 @@ func (s *SVM) updateSVM(data *matrix.Matrix) {
 		svmInstance.SetLabel("audit_protocol_enabled", s.auditProtocols[svmName])
 
 		// Update cifs_ntlm_enabled label in svm
-		if cifsData, ok := s.cifsProtocols[svmName]; ok {
+		cifsData, ok := s.cifsProtocols[svmName]
+		if ok {
 			svmInstance.SetLabel("cifs_ntlm_enabled", cifsData.cifsNtlmEnabled)
 			svmInstance.SetLabel("smb_encryption_required", cifsData.smbEncryption)
 			svmInstance.SetLabel("smb_signing_required", cifsData.smbSigning)
@@ -263,8 +277,28 @@ func (s *SVM) updateSVM(data *matrix.Matrix) {
 		}
 
 		// Update cifs_protocol_enabled label in svm
-		if cifsEnable, ok := s.cifsEnabled[svmName]; ok {
-			svmInstance.SetLabel("cifs_protocol_enabled", strconv.FormatBool(cifsEnable))
+		cifsServer, ok := s.cifsServers[svmName]
+		if ok {
+			svmInstance.SetLabel("cifs_protocol_enabled", strconv.FormatBool(cifsServer.enabled))
+		}
+
+		// Apply optional CIFS/AD labels without retaining stale values.
+		for label, value := range map[string]string{
+			"auth_style":                    cifsServer.authStyle,
+			"cifs_server":                   cifsServer.server,
+			"cifs_domain":                   cifsServer.domain,
+			"domain_workgroup":              cifsServer.domainWorkgroup,
+			"organizational_unit":           cifsServer.organizationalUnit,
+			"is_aes_encryption_enabled":     cifsData.aesEncryption,
+			"cifs_ad_ldap_session_security": cifsData.adLdapSessionSecurity,
+			"cifs_ad_ldap_use_ldaps":        cifsData.adLdapUseLdaps,
+			"use_start_tls_for_ad_ldap":     cifsData.adLdapStartTLS,
+		} {
+			if value == "" {
+				svmInstance.RemoveLabel(label)
+			} else {
+				svmInstance.SetLabel(label, value)
+			}
 		}
 
 		// Update nfs_protocol_enabled label in svm
@@ -361,7 +395,15 @@ func (s *SVM) GetCifsProtocols() (map[string]CifsSecurity, error) {
 		smbSigning := cifsSecurityData.GetChildContentS("is-signing-required")
 		smbEncryption := cifsSecurityData.GetChildContentS("is-smb-encryption-required")
 		svmName := cifsSecurityData.GetChildContentS("vserver")
-		vserverCifsDataMap[svmName] = CifsSecurity{cifsNtlmEnabled: lmCompatibilityLevel, smbEncryption: smbEncryption, smbSigning: smbSigning}
+		vserverCifsDataMap[svmName] = CifsSecurity{
+			cifsNtlmEnabled:       lmCompatibilityLevel,
+			smbEncryption:         smbEncryption,
+			smbSigning:            smbSigning,
+			aesEncryption:         cifsSecurityData.GetChildContentS("is-aes-encryption-enabled"),
+			adLdapSessionSecurity: cifsSecurityData.GetChildContentS("session-security-for-ad-ldap"),
+			adLdapUseLdaps:        cifsSecurityData.GetChildContentS("use-ldaps-for-ad-ldap"),
+			adLdapStartTLS:        cifsSecurityData.GetChildContentS("use-start-tls-for-ad-ldap"),
+		}
 	}
 	return vserverCifsDataMap, nil
 }
@@ -435,15 +477,15 @@ func (s *SVM) GetNisInfo() (map[string]string, error) {
 	return vserverNisMap, nil
 }
 
-func (s *SVM) GetCifsEnabled() (map[string]bool, error) {
+func (s *SVM) GetCifsServers() (map[string]CifsServer, error) {
 	var (
 		result         []*node.Node
 		request        *node.Node
-		vserverCifsMap map[string]bool
+		vserverCifsMap map[string]CifsServer
 		err            error
 	)
 
-	vserverCifsMap = make(map[string]bool)
+	vserverCifsMap = make(map[string]CifsServer)
 
 	request = node.NewXMLS("cifs-server-get-iter")
 	request.NewChildS("max-records", s.batchSize)
@@ -458,7 +500,14 @@ func (s *SVM) GetCifsEnabled() (map[string]bool, error) {
 	for _, cifsConfig := range result {
 		adminStatus := cifsConfig.GetChildContentS("administrative-status") == "up"
 		svmName := cifsConfig.GetChildContentS("vserver")
-		vserverCifsMap[svmName] = adminStatus
+		vserverCifsMap[svmName] = CifsServer{
+			enabled:            adminStatus,
+			authStyle:          cifsConfig.GetChildContentS("auth-style"),
+			server:             cifsConfig.GetChildContentS("cifs-server"),
+			domain:             cifsConfig.GetChildContentS("domain"),
+			domainWorkgroup:    cifsConfig.GetChildContentS("domain-workgroup"),
+			organizationalUnit: cifsConfig.GetChildContentS("organizational-unit"),
+		}
 	}
 	return vserverCifsMap, nil
 }
