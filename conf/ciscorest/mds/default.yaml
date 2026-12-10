@@ -1,0 +1,4 @@
+collector:          CiscoRest
+
+objects:
+  FCNeighbor:          fc_neighbor.yaml

@@ -92,7 +92,9 @@ linters:
           - revive
         text: "var-naming: avoid package names that conflict"
     paths:
-      - third_party/.*
+      - third_party/(bbrks|go-version|mergo|olekukonko|shirou|tklauser)/
+      - third_party/tidwall/(match|pretty|sjson)/
+      - third_party/tidwall/gjson/gjson\.go$
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
@@ -100,4 +102,6 @@ formatters:
   exclusions:
     generated: lax
     paths:
-      - third_party/.*
+      - third_party/(bbrks|go-version|mergo|olekukonko|shirou|tklauser)/
+      - third_party/tidwall/(match|pretty|sjson)/
+      - third_party/tidwall/gjson/gjson\.go$

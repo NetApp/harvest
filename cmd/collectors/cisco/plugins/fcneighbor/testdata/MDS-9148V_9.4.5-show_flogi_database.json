@@ -1,0 +1,53 @@
+{
+  "TABLE_flogi_entry": {
+    "ROW_flogi_entry": [
+      {
+        "interface": "fc1/1",
+        "vsan": 10,
+        "fcid": "0x410000",
+        "port_name": "10:00:70:b7:de:ad:00:01",
+        "node_name": "20:00:70:b7:de:ad:00:01",
+        "device_alias_for_pwwn": "host-vm001-HBA1"
+      },
+      {
+        "interface": "fc1/4",
+        "vsan": 10,
+        "fcid": "0x4100a0",
+        "port_name": "50:0a:09:81:de:ad:00:08",
+        "node_name": "50:0a:09:80:de:ad:00:08"
+      },
+      {
+        "interface": "fc1/4",
+        "vsan": 10,
+        "fcid": "0x4100a1",
+        "port_name": "20:00:d0:39:de:ad:00:09",
+        "node_name": "20:02:d0:39:de:ad:00:09",
+        "device_alias_for_pwwn": "n1_FCP0"
+      },
+      {
+        "interface": "fc1/5",
+        "vsan": 10,
+        "fcid": "0x410040",
+        "port_name": "50:0a:09:81:de:ad:00:04",
+        "node_name": "50:0a:09:80:de:ad:00:04"
+      },
+      {
+        "interface": "fc1/5",
+        "vsan": 10,
+        "fcid": "0x410041",
+        "port_name": "20:03:d0:39:de:ad:00:05",
+        "node_name": "20:00:d0:39:de:ad:00:05",
+        "device_alias_for_pwwn": "svm2-fcp-n2"
+      },
+      {
+        "interface": "fc1/5",
+        "vsan": 10,
+        "fcid": "0x410042",
+        "port_name": "20:07:d0:39:de:ad:00:05",
+        "node_name": "20:06:d0:39:de:ad:00:05",
+        "device_alias_for_pwwn": "svm2_nvme-n3"
+      }
+    ]
+  },
+  "total_no_of_flogi": 6
+}

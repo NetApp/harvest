@@ -345,9 +345,11 @@ func (r *RestPerf) pollCounter(records []gjson.Result, apiD time.Duration) (map[
 	return nil, nil
 }
 
+// parseProps returns gjson.Results that reference instanceData's backing buffer.
+// Callers must use ClonedString() before storing any value beyond the current poll.
 func parseProps(instanceData gjson.Result) map[string]gjson.Result {
 	var props = map[string]gjson.Result{
-		"id": gjson.Get(instanceData.ClonedString(), "id"),
+		"id": instanceData.Get("id"),
 	}
 
 	instanceData.ForEach(func(key, v gjson.Result) bool {
@@ -372,8 +374,7 @@ func parseProperties(instanceData gjson.Result, property string) gjson.Result {
 	)
 
 	if property == "id" {
-		value := gjson.Get(instanceData.ClonedString(), "id")
-		return value
+		return instanceData.Get("id")
 	}
 
 	instanceData.ForEach(func(key, v gjson.Result) bool {
@@ -471,24 +472,25 @@ func parseMetricResponses(instanceData gjson.Result, metric map[string]*rest2.Me
 	return mapMetricResponses
 }
 
+// parseMetricResponse reads from instanceData's backing buffer without copying it.
+// Every string stored in the returned metricResponse must be cloned or newly built.
 func parseMetricResponse(instanceData gjson.Result, metric string) *metricResponse {
-	instanceDataS := instanceData.ClonedString()
-	t := gjson.Get(instanceDataS, "counters.#.name")
+	t := instanceData.Get("counters.#.name")
 	for _, name := range t.Array() {
-		if name.ClonedString() != metric {
+		if name.String() != metric {
 			continue
 		}
 		metricPath := "counters.#(name=" + metric + ")"
-		many := gjson.Parse(instanceDataS)
-		value := many.Get(metricPath + ".value")
-		values := many.Get(metricPath + ".values")
-		labels := many.Get(metricPath + ".labels")
-		subLabels := many.Get(metricPath + ".counters.#.label")
-		subValues := many.Get(metricPath + ".counters.#.values")
-		if value.ClonedString() != "" {
+		value := instanceData.Get(metricPath + ".value")
+		values := instanceData.Get(metricPath + ".values")
+		labels := instanceData.Get(metricPath + ".labels")
+		subLabels := instanceData.Get(metricPath + ".counters.#.label")
+		subValues := instanceData.Get(metricPath + ".counters.#.values")
+		if value.String() != "" {
 			return &metricResponse{value: value.ClonedString(), label: ""}
 		}
-		if values.ClonedString() != "" {
+		// ArrayMetricToString may return a substring of its input, so the inputs stay cloned.
+		if values.String() != "" {
 			return &metricResponse{
 				value:   template.ArrayMetricToString(values.ClonedString()),
 				label:   template.ArrayMetricToString(labels.ClonedString()),
@@ -497,25 +499,32 @@ func parseMetricResponse(instanceData gjson.Result, metric string) *metricRespon
 		}
 
 		// check for sub metrics
-		if subLabels.ClonedString() != "" {
+		if subLabels.String() != "" {
 			var finalLabels []string
 			var finalValues []string
-			subLabelsS := labels.ClonedString()
+			// subLabelSlice and label are only concatenated into new strings, so no clone is needed.
+			subLabelsS := labels.String()
 			subLabelsS = template.ArrayMetricToString(subLabelsS)
 			subLabelSlice := strings.Split(subLabelsS, ",")
 			ls := subLabels.Array()
 			vs := subValues.Array()
+			// The # queries skip sub-counters that lack the key, so unequal lengths mean the pairs are unknown.
+			if len(ls) != len(vs) {
+				return &metricResponse{}
+			}
 			var vLen int
 			for i, v := range vs {
-				label := ls[i].ClonedString()
+				label := ls[i].String()
+				// gjson builds # query results into a new string, so this clone is defensive: strings.Join
+				// returns a lone element as-is, which would matter if this loop read sub-counters directly.
 				m := template.ArrayMetricToString(v.ClonedString())
 				ms := strings.Split(m, ",")
+				if vLen+len(ms) > len(subLabelSlice) {
+					return &metricResponse{}
+				}
 				for range ms {
 					finalLabels = append(finalLabels, label+arrayKeyToken+subLabelSlice[vLen])
 					vLen++
-				}
-				if vLen > len(subLabelSlice) {
-					break
 				}
 				finalValues = append(finalValues, ms...)
 			}
@@ -1416,7 +1425,8 @@ func (r *RestPerf) getParentOpsCounters(data *matrix.Matrix) error {
 					"set metric",
 					slogx.Err(err),
 					slog.String("metric", counterName),
-					slog.String("value", value.ClonedString()),
+					slog.String("instance", instanceKey),
+					slog.String("value", f.value),
 				)
 			}
 		}

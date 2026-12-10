@@ -307,7 +307,8 @@ func (c *Client) invokeWithRetry(method string, doInvoke func() (int, []byte, er
 
 // parseResults parses a JSON array or object body into results.
 func parseResults(body []byte, url string) ([]gjson.Result, error) {
-	parsed := gjson.ParseBytes(body)
+	// body is a fresh slice per request and is never modified, see ParseBytesNoCopy
+	parsed := gjson.ParseBytesNoCopy(body)
 	switch {
 	case parsed.IsArray():
 		return parsed.Array(), nil

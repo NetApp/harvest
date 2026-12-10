@@ -33,7 +33,6 @@ var NewClientFunc = NewClient
 type Client struct {
 	client   *http.Client
 	request  *http.Request
-	buffer   *bytes.Buffer
 	Logger   *slog.Logger
 	baseURL  string
 	Remote   conf.Remote
@@ -134,28 +133,18 @@ func (c *Client) printRequestAndResponse(response []byte) {
 
 // Fetch makes a REST request to the cluster and stores the parsed JSON in result
 func (c *Client) Fetch(request string, result *[]gjson.Result) error {
-	var (
-		data    gjson.Result
-		err     error
-		fetched []byte
-	)
-	fetched, err = c.GetGridRest(request)
+	fetched, err := c.GetGridRest(request)
 	if err != nil {
 		return fmt.Errorf("error making request %w", err)
 	}
-
-	output := gjson.ParseBytes(fetched)
-	data = output.Get("data")
-	for _, r := range data.Array() {
-		*result = append(*result, r.Array()...)
-	}
+	appendDataResults(fetched, result)
 	return nil
 }
 
 // GetGridRest makes a grid API request to the cluster and returns a json response as a []byte
 // see also Fetch
 func (c *Client) GetGridRest(request string) ([]byte, error) {
-	u, err := url.JoinPath(c.baseURL, c.APIPath, request)
+	u, err := url.JoinPath(c.baseURL, c.APIPath, request) //nolint:gosec // request comes from collector templates, not user input
 	if err != nil {
 		return nil, fmt.Errorf("failed to join URL %s err: %w", request, err)
 	}
@@ -164,7 +153,7 @@ func (c *Client) GetGridRest(request string) ([]byte, error) {
 
 // GetMetricQuery makes a metrics API request to the cluster and fills the result argument
 func (c *Client) GetMetricQuery(metric string, result *[]gjson.Result) error {
-	u, err := url.JoinPath(c.baseURL, "/metrics/api/v1/query?query="+metric)
+	u, err := url.JoinPath(c.baseURL, "/metrics/api/v1/query?query="+metric) //nolint:gosec // metric comes from collector templates, not user input
 	if err != nil {
 		return fmt.Errorf("failed to query metric %s err: %w", metric, err)
 	}
@@ -173,12 +162,16 @@ func (c *Client) GetMetricQuery(metric string, result *[]gjson.Result) error {
 	if err != nil {
 		return err
 	}
-	output := gjson.ParseBytes(fetched)
-	data := output.Get("data")
-	for _, r := range data.Array() {
+	appendDataResults(fetched, result)
+	return nil
+}
+
+// appendDataResults parses a fresh, unmodified response slice without copying (see ParseBytesNoCopy)
+// and appends flattened "data" elements to result.
+func appendDataResults(fetched []byte, result *[]gjson.Result) {
+	for _, r := range gjson.ParseBytesNoCopy(fetched).Get("data").Array() {
 		*result = append(*result, r.Array()...)
 	}
-	return nil
 }
 
 // getRest makes a request to the cluster and returns a json response as a []byte
@@ -241,9 +234,6 @@ func (c *Client) fetch() ([]byte, error) {
 	if c.request.Body != nil {
 		//goland:noinspection GoUnhandledErrorResult
 		c.request.Body.Close() //nolint:gosec
-	}
-	if c.buffer != nil {
-		defer c.buffer.Reset()
 	}
 
 	// send request to server
@@ -370,7 +360,7 @@ func (c *Client) authorizeURL() (string, error) {
 	if apiPath == "" {
 		apiPath = "/api/v" + DefaultAPIVersion
 	}
-	return url.JoinPath(c.baseURL, apiPath, "authorize")
+	return url.JoinPath(c.baseURL, apiPath, "authorize") //nolint:gosec // apiPath is the sniffed or default API version
 }
 
 func (c *Client) fetchTokenWithAuthRetry() error {

@@ -25,7 +25,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show environment fan detail
-        CiscoCounter: zonespeed
+        CiscoCounter: zonespeed OR speed
         Template: conf/ciscorest/nxos/9.3.12/environment.yaml
 
   - Name: cisco_environment_fan_speed
@@ -49,11 +49,11 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show environment
-        CiscoCounter: tot_capa
+        CiscoCounter: tot_capa OR tot_capacity OR watts
         Template: conf/ciscorest/nxos/9.3.12/environment.yaml
 
   - Name: cisco_environment_power_in
-    Description: Displays actual input power in watts of power supply in the Cisco switch.
+    Description: Displays actual input power in watts of power supply in the Cisco switch. Not reported by some Cisco MDS models, such as the 9132T.
     APIs:
       - API: NXAPI
         Endpoint: show environment
@@ -65,11 +65,11 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show environment
-        CiscoCounter: ps_redun_mode, ps_oper_mode
+        CiscoCounter: ps_redun_mode, ps_oper_mode OR redundancy_mode, redundancy_oper_mode
         Template: conf/ciscorest/nxos/9.3.12/environment.yaml
 
   - Name: cisco_environment_power_out
-    Description: Displays actual output power in watts of power supply in the Cisco switch.
+    Description: Displays actual output power in watts of power supply in the Cisco switch. Not reported by some Cisco MDS models, such as the 9132T.
     APIs:
       - API: NXAPI
         Endpoint: show environment
@@ -81,7 +81,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show environment
-        CiscoCounter: ps_status
+        CiscoCounter: ps_status OR status
         Template: conf/ciscorest/nxos/9.3.12/environment.yaml
 
   - Name: cisco_environment_sensor_temp
@@ -89,7 +89,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show environment
-        CiscoCounter: curtemp
+        CiscoCounter: curtemp OR cur_temp
         Template: conf/ciscorest/nxos/9.3.12/environment.yaml
 
   - Name: cisco_optic_rx
@@ -121,7 +121,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: state
+        CiscoCounter: state OR oper_port_state
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_interface_crc_errors
@@ -129,7 +129,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: eth_crc
+        CiscoCounter: eth_crc OR rx_invalid_crc
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_interface_error_status
@@ -153,7 +153,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: eth_inbytes
+        CiscoCounter: eth_inbytes OR rx_bytes
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_interface_receive_drops
@@ -161,7 +161,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: eth_in_ifdown_drops
+        CiscoCounter: eth_in_ifdown_drops OR rx_discard_frames
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_interface_receive_errors
@@ -169,7 +169,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: eth_inerr
+        CiscoCounter: eth_inerr OR rx_error_frames
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_interface_receive_broadcast
@@ -193,7 +193,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: eth_outbytes
+        CiscoCounter: eth_outbytes OR tx_bytes
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_interface_transmit_drops
@@ -201,7 +201,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: eth_out_drops
+        CiscoCounter: eth_out_drops OR tx_discard_frames
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_interface_transmit_errors
@@ -209,7 +209,7 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show interface
-        CiscoCounter: eth_outerr
+        CiscoCounter: eth_outerr OR tx_error_frames
         Template: conf/ciscorest/nxos/9.3.12/interface.yaml
 
   - Name: cisco_cdp_neighbor_labels
@@ -217,13 +217,121 @@ counters:
     APIs:
       - API: NXAPI
         Endpoint: show cdp neighbors detail
-        CiscoCounter: device_id, platform_id, port_id, ttl, version, local_intf_mac, remote_intf_mac, capability
+        CiscoCounter: device_id, platform_id, port_id, ttl, version, local_intf_mac, remote_intf_mac, capability, intf_id OR interface
         Template: conf/ciscorest/nxos/9.3.12/cdp.yaml
 
   - Name: cisco_lldp_neighbor_labels
-    Description: Displays link layer discovery protocol information about neighbours in the Cisco switch.
+    Description: Displays link layer discovery protocol information about neighbors in the Cisco switch. Not collected while the LLDP feature is disabled, which is the default on Cisco MDS switches.
     APIs:
       - API: NXAPI
         Endpoint: show lldp neighbors detail
         CiscoCounter: sys_name, sys_desc, chassis_id, l_port_id, ttl, port_id, enabled_capability
         Template: conf/ciscorest/nxos/9.3.12/lldp.yaml
+
+  - Name: cisco_interface_link_failures
+    Description: Displays the number of link failures on the Fibre Channel interface of the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: rx_link_faliures OR rx_link_failures
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_oper_speed
+    Description: Displays the negotiated speed, in bits per second, of the Fibre Channel interface of the Cisco MDS switch. Not reported while the link is down.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: oper_speed
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_receive_b2b_credit_to_zero
+    Description: Displays the number of times the receive buffer-to-buffer credits of the Fibre Channel interface dropped to zero in the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: rx_b2b_credit_to_zero
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_receive_frames
+    Description: Displays frames received by the Fibre Channel interface of the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: rx_frames
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_receive_wait
+    Description: Displays the time the Fibre Channel interface of the Cisco MDS switch had zero receive buffer-to-buffer credits, in 2.5 microsecond intervals. Not reported by some Cisco MDS models, such as the 9132T.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: rxwait
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_signal_loss
+    Description: Displays the number of loss-of-signal events on the Fibre Channel interface of the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: rx_signal_loss
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_sync_loss
+    Description: Displays the number of loss-of-sync events on the Fibre Channel interface of the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: rx_sync_loss
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_transmit_b2b_credit_to_zero
+    Description: Displays the number of times the transmit buffer-to-buffer credits of the Fibre Channel interface dropped to zero in the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: tx_b2b_credit_to_zero
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_transmit_credit_loss
+    Description: Displays the number of credit loss recovery events on the Fibre Channel interface of the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: tx_credit_loss
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_transmit_frames
+    Description: Displays frames transmitted by the Fibre Channel interface of the Cisco MDS switch.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: tx_frames
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_transmit_timeout_discards
+    Description: Displays frames the Fibre Channel interface of the Cisco MDS switch discarded because they timed out waiting for transmit credits.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: tx_timeout_discards
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_interface_transmit_wait
+    Description: Displays the time the Fibre Channel interface of the Cisco MDS switch had frames to send but zero transmit buffer-to-buffer credits, in 2.5 microsecond intervals.
+    APIs:
+      - API: NXAPI
+        Endpoint: show interface
+        CiscoCounter: txwait
+        Template: conf/ciscorest/nxos/9.3.12/interface.yaml
+
+  - Name: cisco_fc_neighbor_labels
+    Description: Displays the Fibre Channel devices logged in to the Cisco MDS switch, such as ONTAP target ports, ONTAP LIFs, and host HBAs. Not collected when the switch operates in NPV mode. Vendor and symbolic names from the fabric name server are refreshed every 30 minutes by default, and sooner when a device logs in.
+    APIs:
+      - API: NXAPI
+        Endpoint: show flogi database
+        CiscoCounter: interface, vsan, fcid, port_name, node_name, device_alias_for_pwwn
+        Template: conf/ciscorest/mds/9.3.12/fc_neighbor.yaml
+      - API: NXAPI
+        Endpoint: show fcns database detail
+        CiscoCounter: vendor, permanent_vendor, port_type, symbolic_port_name, symbolic_node_name, device_alias, fc4_types, fc4_features
+        Template: conf/ciscorest/mds/9.3.12/fc_neighbor.yaml

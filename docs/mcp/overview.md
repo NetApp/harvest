@@ -1,6 +1,6 @@
 # Harvest Model Context Protocol Server
 
-The Harvest Model Context Protocol (MCP) server provides MCP clients like GitHub Copilot, Claude Desktop, and other large language models (LLMs) access to your infrastructure monitoring data collected by Harvest from ONTAP, StorageGRID, E-Series and Cisco Nexus Switches.
+The Harvest Model Context Protocol (MCP) server provides MCP clients like GitHub Copilot, Claude Desktop, and other large language models (LLMs) access to your infrastructure monitoring data collected by Harvest from ONTAP, StorageGRID, E-Series, Cisco Nexus and Arista Switches.
 
 ## What is MCP?
 
@@ -45,6 +45,7 @@ graph LR
     D --> G[StorageGRID]  
     D --> H[Cisco Nexus Switches]
     D --> I[E-Series Arrays]
+    D --> J[Arista Switches]
 ```
 
 ## Prerequisites

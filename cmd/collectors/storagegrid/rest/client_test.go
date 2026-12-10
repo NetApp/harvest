@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"bytes"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"github.com/netapp/harvest/v2/pkg/auth"
 	"github.com/netapp/harvest/v2/pkg/collector"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/third_party/tidwall/gjson"
 )
 
 // pathRecorder records every path the client requests, so a test can assert on
@@ -60,7 +60,6 @@ func newTestClient(t *testing.T, srv *httptest.Server, apiPath string) *Client {
 	return &Client{
 		client:   srv.Client(),
 		request:  req,
-		buffer:   new(bytes.Buffer),
 		Logger:   slog.Default(),
 		baseURL:  srv.URL + "/",
 		token:    "stale-token",
@@ -262,7 +261,6 @@ func TestInvokeExpiresCredentialScriptTokenOn401(t *testing.T) {
 	c := &Client{
 		client:   srv.Client(),
 		request:  req,
-		buffer:   new(bytes.Buffer),
 		Logger:   slog.Default(),
 		baseURL:  srv.URL + "/",
 		token:    "stale-token",
@@ -314,7 +312,6 @@ func TestInvokeReusesCachedTokenWithoutA401(t *testing.T) {
 	c := &Client{
 		client:   srv.Client(),
 		request:  req,
-		buffer:   new(bytes.Buffer),
 		Logger:   slog.Default(),
 		baseURL:  srv.URL + "/",
 		token:    "stale-token",
@@ -361,4 +358,32 @@ func TestDummyClientWithBaseURLOverridesURL(t *testing.T) {
 	assert.Equal(t, c.baseURL, "http://127.0.0.1:9999")
 	// Everything else still comes from NewDummyClient.
 	assert.Equal(t, c.APIPath, "/api/v1")
+}
+
+// gjson.ParseBytesNoCopy does not copy, so parsed values point into the response bytes.
+// That is only safe while every response is a fresh slice that nothing else writes to.
+// This test fails if the client ever pools or reuses response buffers, for example through a sync.Pool.
+func TestGetGridRest_ReturnsFreshSlicePerRequest(t *testing.T) {
+	const body = `{"data":[{"name":"bucket1"}]}`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	c := newTestClient(t, srv, "api/v4")
+
+	a, err := c.GetGridRest("org/containers")
+	assert.Nil(t, err)
+	name := gjson.ParseBytesNoCopy(a).Get("data.0.name").String()
+
+	b, err := c.GetGridRest("org/containers")
+	assert.Nil(t, err)
+
+	// Zero the second response. If both responses shared memory, name would change.
+	clear(b)
+
+	assert.Equal(t, name, "bucket1")
+	assert.Equal(t, string(a), body)
 }

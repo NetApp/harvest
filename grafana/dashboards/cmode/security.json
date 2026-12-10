@@ -4478,6 +4478,113 @@
             }
           ],
           "type": "table"
+        },
+        {
+          "datasource": "${DS_PROMETHEUS}",
+          "description": "Authentication methods and name-service switch group configuration reported by ONTAP. Unknown indicates a missing or empty value.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "auto",
+                "displayMode": "auto",
+                "filterable": true,
+                "inspect": false
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 43
+          },
+          "id": 231,
+          "links": [],
+          "options": {
+            "footer": {
+              "countRows": false,
+              "fields": "",
+              "reducer": [
+                "sum"
+              ],
+              "show": false
+            },
+            "showHeader": true
+          },
+          "pluginVersion": "8.1.8",
+          "targets": [
+            {
+              "exemplar": false,
+              "expr": "label_replace(\n  label_replace(\n    security_account_labels{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",svm=~\"$SVM\"},\n    \"is_ns_switch_group\",\n    \"Unknown\",\n    \"is_ns_switch_group\",\n    \"^$\"\n  ),\n  \"second_authentication_method\",\n  \"Unknown\",\n  \"second_authentication_method\",\n  \"^$\"\n)",
+              "format": "table",
+              "hide": false,
+              "instant": true,
+              "interval": "",
+              "legendFormat": "",
+              "refId": "A"
+            }
+          ],
+          "title": "Account Authentication Configuration",
+          "transformations": [
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "datacenter",
+                    "cluster",
+                    "svm",
+                    "user_name",
+                    "role_name",
+                    "applications",
+                    "methods",
+                    "second_authentication_method",
+                    "is_ns_switch_group"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "applications": 5,
+                  "cluster": 1,
+                  "datacenter": 0,
+                  "is_ns_switch_group": 8,
+                  "methods": 6,
+                  "role_name": 4,
+                  "second_authentication_method": 7,
+                  "svm": 2,
+                  "user_name": 3
+                },
+                "renameByName": {
+                  "applications": "Application",
+                  "cluster": "Cluster",
+                  "datacenter": "Datacenter",
+                  "is_ns_switch_group": "NS-switch Group",
+                  "methods": "Primary Method",
+                  "role_name": "Role",
+                  "second_authentication_method": "Secondary Method",
+                  "svm": "SVM",
+                  "user_name": "User"
+                }
+              }
+            }
+          ],
+          "type": "table"
         }
       ],
       "title": "Cluster Compliance",
