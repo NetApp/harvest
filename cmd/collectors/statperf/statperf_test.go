@@ -270,6 +270,9 @@ func TestInstanceErr(t *testing.T) {
 
 func TestStatPerf_PollDataSkipsUntilInstancesLoad(t *testing.T) {
 	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
+	if _, err := s.Matrix[s.Object].NewMetricUint64(collectors.TimestampMetricName); err != nil {
+		t.Fatal(err)
+	}
 
 	got, err := s.PollData()
 	assert.Nil(t, err)

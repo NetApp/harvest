@@ -307,6 +307,20 @@ func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
 	assert.Nil(t, got)
 }
 
+// Counters are loaded but PollInstance has not succeeded. PollData skips instead of exporting an
+// empty matrix, so the instance task's error stays the reported status.
+func TestPollDataSkipsUntilInstancesLoad(t *testing.T) {
+	z := NewZapiPerf("Lun", "lun.yaml")
+
+	z.testFilePath = "testdata/pollCounter.xml"
+	_, err := z.PollCounter()
+	assert.Nil(t, err)
+
+	got, err := z.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
 // A failed or empty counter poll keeps the scalar counters, so PollData keeps collecting until the retry.
 func TestPollCounterKeepsCountersOnError(t *testing.T) {
 	z := NewZapiPerf("Lun", "lun.yaml")

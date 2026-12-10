@@ -370,6 +370,11 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 		z.Logger.Warn("skip data poll, counters not loaded yet")
 		return nil, nil
 	}
+	if len(prevMat.GetInstances()) == 0 {
+		// PollInstance loads instances. Skip until it succeeds so the instance error stays the status.
+		z.Logger.Warn("skip data poll, instances not loaded yet")
+		return nil, nil
+	}
 
 	// for updating metadata
 	count := uint64(0)
