@@ -232,7 +232,7 @@ func (r *RestPerf) pollCounter(records []gjson.Result, apiD time.Duration) (map[
 	if len(records) == 0 {
 		return nil, errs.New(errs.ErrNoMetric, "no counters in response")
 	}
-	firstRecord := records[0]
+	firstRecord := records[0] //nolint:gosec // G602 false positive: guarded by the len check above
 
 	parseT = time.Now()
 

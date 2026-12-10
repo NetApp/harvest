@@ -424,7 +424,7 @@ func (s *StatPerf) pollCounter(records []gjson.Result, apiD time.Duration) error
 	if len(records) == 0 {
 		return errs.New(errs.ErrNoMetric, "no counters in response")
 	}
-	firstRecord := records[0]
+	firstRecord := records[0] //nolint:gosec // G602 false positive: guarded by the len check above
 	fr := firstRecord.ClonedString()
 	if fr == "" {
 		return errs.New(errs.ErrConfig, "no data found")
@@ -1307,7 +1307,7 @@ func (s *StatPerf) pollInstance(mat *matrix.Matrix, records []gjson.Result, qosW
 	if len(records) == 0 {
 		return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
 	}
-	firstRecord := records[0]
+	firstRecord := records[0] //nolint:gosec // G602 false positive: guarded by the len check above
 	fr := firstRecord.ClonedString()
 	if fr != "" {
 		instances, err := s.parseInstances(firstRecord.ClonedString())
