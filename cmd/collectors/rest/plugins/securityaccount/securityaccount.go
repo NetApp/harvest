@@ -6,6 +6,9 @@ package securityaccount
 
 import (
 	"fmt"
+	"log/slog"
+	"time"
+
 	"github.com/netapp/harvest/v2/cmd/collectors"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
 	"github.com/netapp/harvest/v2/cmd/tools/rest"
@@ -14,8 +17,6 @@ import (
 	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/third_party/tidwall/gjson"
-	"log/slog"
-	"time"
 )
 
 type SecurityAccount struct {
@@ -117,14 +118,8 @@ func (s *SecurityAccount) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matr
 					}
 					securityAccountNewInstance.SetLabel("applications", application)
 					securityAccountNewInstance.SetLabel("methods", method)
-
-					if value := applicationDetail.Get("is_ns_switch_group"); value.Type == gjson.True || value.Type == gjson.False {
-						securityAccountNewInstance.SetLabel("is_ns_switch_group", value.Raw)
-					}
-
-					if value := applicationDetail.Get("second_authentication_method"); value.Type == gjson.String {
-						securityAccountNewInstance.SetLabel("second_authentication_method", value.ClonedString())
-					}
+					securityAccountNewInstance.SetLabel("is_ns_switch_group", applicationDetail.Get("is_ns_switch_group").ClonedString())
+					securityAccountNewInstance.SetLabel("second_authentication_method", applicationDetail.Get("second_authentication_method").ClonedString())
 				}
 			}
 		}

@@ -4481,7 +4481,7 @@
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Authentication methods and name-service switch group configuration reported by ONTAP. Unknown indicates a missing or empty value.",
+          "description": "Authentication methods and name-service switch group configuration reported by ONTAP.\n\n`User:` Name of the user account.\n\n`Role:` Role assigned to the user account.\n\n`Application:` Application through which the user can access the system (e.g. ssh, http, ontapi, console).\n\n`Primary Method:` Primary authentication method used for the application (e.g. password, publickey, domain, nsswitch, saml, certificate).\n\n`Secondary Method:` Second authentication method used for multi-factor authentication (Unknown if not configured).\n\n`NS-switch Group:` Whether the account is a name-service switch (nsswitch) group (Unknown if not reported).",
           "fieldConfig": {
             "defaults": {
               "custom": {
