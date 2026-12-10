@@ -253,6 +253,7 @@ func TestInstanceErr(t *testing.T) {
 		want error
 	}{
 		{name: "counter collection disabled", code: 8585360, want: errs.ErrObjectNotAvailable},
+		{name: "instance name does not exist", code: 8585355, want: errs.ErrObjectNotAvailable},
 		{name: "entry does not exist", code: 4, want: errs.ErrNoInstance},
 	}
 	for _, tt := range tests {

@@ -1173,7 +1173,8 @@ func (s *StatPerf) instanceErr(err error) error {
 	switch {
 	case errs.IsRestErr(err, errs.EntryNotExist):
 		return errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
-	case errs.IsRestErr(err, errs.CounterCollectionDisabled):
+	case errs.IsRestErr(err, errs.CounterCollectionDisabled), errs.IsRestErr(err, errs.InstanceNameNotExist):
+		// 8585355 means the hardware is absent, e.g., fcp_port without FC ports, like ZapiPerf's 13001.
 		return errs.New(errs.ErrObjectNotAvailable, err.Error())
 	}
 	return err

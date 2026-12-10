@@ -319,6 +319,8 @@ func TestPollDataSkipsUntilInstancesLoad(t *testing.T) {
 	got, err := z.PollData()
 	assert.Nil(t, err)
 	assert.Nil(t, got)
+	// The skip must not use up the first-poll flag, which the first real poll needs.
+	assert.True(t, z.isCacheEmpty)
 }
 
 // A failed or empty counter poll keeps the scalar counters, so PollData keeps collecting until the retry.
