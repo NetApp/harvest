@@ -19,12 +19,12 @@ export_options:
     - svm
     - volume
   instance_labels:
-    - minimum_retention_period_seconds
-    - minimum_retention_period_display
-    - default_retention_period_seconds
-    - default_retention_period_display
-    - maximum_retention_period_seconds
-    - maximum_retention_period_display
-    - autocommit_period_seconds
     - autocommit_period_display
+    - autocommit_period_seconds
+    - default_retention_period_display
+    - default_retention_period_seconds
+    - maximum_retention_period_display
+    - maximum_retention_period_seconds
+    - minimum_retention_period_display
+    - minimum_retention_period_seconds
     - type

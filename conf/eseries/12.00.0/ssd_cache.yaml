@@ -23,8 +23,8 @@ export_options:
     - ssd_cache
     - ssd_cache_id
   instance_labels:
-    - status
-    - type
+    - da_capable
     - security_level
     - security_type
-    - da_capable
+    - status
+    - type

@@ -4,6 +4,10 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"os"
+	"regexp"
+	"strings"
+
 	"github.com/goccy/go-yaml/ast"
 	"github.com/goccy/go-yaml/parser"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
@@ -15,9 +19,6 @@ import (
 	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/tree"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
-	"os"
-	"regexp"
-	"strings"
 )
 
 type Model struct {
@@ -226,7 +227,7 @@ func addExportOptions(tm *Model, n ast.Node) {
 	}
 	instanceLabels := searchNode(n, "instance_labels")
 	if instanceLabels != nil {
-		sn, ok := instanceKeys.(*ast.SequenceNode)
+		sn, ok := instanceLabels.(*ast.SequenceNode)
 		if ok {
 			for _, ikn := range sn.Values {
 				tm.ExportOptions.InstanceLabels = append(tm.ExportOptions.InstanceLabels, node.ToString(ikn))
@@ -376,7 +377,9 @@ func readLabelAgent(template *node.Node, model *Model) error {
 	return nil
 }
 
-var setRe = regexp.MustCompile(`[sS]etLabel\("?(\w+)"?,`)
+var setRe = regexp.MustCompile(`[sS]etLabel\("(\w+)",`)
+var labelKeyRe = regexp.MustCompile(`^"(\w+)"\s*:`)
+var dynamicLabelRe = regexp.MustCompile(`\+"_([A-Za-z0-9]+)"`)
 var importRe = regexp.MustCompile(`"(github\.com/netapp/harvest/v2/cmd/collectors/[^"]+)"`)
 
 // delegateRe matches thin-wrapper plugins that reuse another collector's plugin implementation,
@@ -503,6 +506,18 @@ func readPluginFile(fileName string, model *Model, visited map[string]bool) erro
 		matches := setRe.FindStringSubmatch(trimmed)
 		if len(matches) == 2 {
 			model.pluginLabels = append(model.pluginLabels, matches[1])
+		}
+		if matches := labelKeyRe.FindStringSubmatch(trimmed); len(matches) == 2 {
+			model.pluginLabels = append(model.pluginLabels, matches[1])
+		}
+		if matches := dynamicLabelRe.FindStringSubmatch(trimmed); len(matches) == 2 {
+			for _, metric := range model.metrics {
+				if metric.right == "" {
+					model.pluginLabels = append(model.pluginLabels, metric.left+"_"+matches[1])
+				} else {
+					model.pluginLabels = append(model.pluginLabels, metric.right+"_"+matches[1])
+				}
+			}
 		}
 
 		if im := importRe.FindStringSubmatch(trimmed); len(im) == 2 {
