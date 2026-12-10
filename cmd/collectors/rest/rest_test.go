@@ -847,6 +847,100 @@ func TestHandleErrorPassesThroughPlainError(t *testing.T) {
 	assert.True(t, strings.Contains(err.Error(), "connection refused"))
 }
 
+func TestSVMCIFSSecurityLabels(t *testing.T) {
+	opts := options.New(options.WithConfPath("../../../conf"))
+	opts.Poller = pollerName
+	opts.HomePath = "testdata"
+	opts.IsTest = true
+
+	ac := collector.New("Rest", "SVM", opts,
+		collectors.Params("SVM", "svm.yaml"),
+		nil, conf.Remote{Version: "9.12.1"})
+
+	r := &Rest{AbstractCollector: ac}
+	if err := r.Init(ac); err != nil {
+		t.Fatal(err)
+	}
+	m := r.Matrix[r.Object]
+
+	parent := gjson.Parse(`[
+		{"vserver":"svm-ad","type":"data","operational_state":"running"},
+		{"vserver":"svm-legacy","type":"data","operational_state":"running"},
+		{"vserver":"svm-nfs","type":"data","operational_state":"running"}
+	]`).Array()
+
+	records := gjson.Parse(`[
+		{
+			"svm":{"name":"svm-ad"},
+			"name":"LAB-CIFS",
+			"enabled":true,
+			"auth_style":"domain",
+			"domain_workgroup":"LAB",
+			"ad_domain":{
+				"fqdn":"lab.example",
+				"organizational_unit":"OU=Storage,DC=lab,DC=example"
+			},
+			"security":{
+				"kdc_encryption":true,
+				"session_security":"sign",
+				"use_ldaps":true,
+				"use_start_tls":false,
+				"smb_encryption":false,
+				"smb_signing":true
+			}
+		},
+		{
+			"svm":{"name":"svm-legacy"},
+			"name":"LAB-LEGACY",
+			"enabled":true
+		}
+	]`).Array()
+
+	poll := func() {
+		_, _ = r.pollData(parent, set.New(), set.New())
+		r.ProcessEndPoints(m, func(e *EndPoint, batch func([]gjson.Result, int64) error) error {
+			if e.Prop.Query == "api/protocols/cifs/services" {
+				return batch(records, time.Now().Unix())
+			}
+			return nil
+		}, set.New())
+	}
+
+	poll()
+
+	want := map[string]string{
+		"auth_style":                    "domain",
+		"cifs_domain":                   "lab.example",
+		"domain_workgroup":              "LAB",
+		"organizational_unit":           "OU=Storage,DC=lab,DC=example",
+		"cifs_server":                   "LAB-CIFS",
+		"is_aes_encryption_enabled":     "true",
+		"cifs_ad_ldap_session_security": "sign",
+		"cifs_ad_ldap_use_ldaps":        "true",
+		"use_start_tls_for_ad_ldap":     "false",
+	}
+
+	for key, value := range want {
+		assert.Equal(t, value, m.GetInstance("svm-ad").GetLabel(key))
+		assert.Equal(t, "", m.GetInstance("svm-nfs").GetLabel(key))
+		if key != "cifs_server" {
+			assert.Equal(t, "", m.GetInstance("svm-legacy").GetLabel(key))
+		}
+	}
+
+	assert.Equal(t, "LAB-LEGACY", m.GetInstance("svm-legacy").GetLabel("cifs_server"))
+	assert.Equal(t, "false", m.GetInstance("svm-ad").GetLabel("smb_encryption_required"))
+	assert.Equal(t, "true", m.GetInstance("svm-ad").GetLabel("smb_signing_required"))
+	assert.Equal(t, 3, len(m.GetInstances()))
+
+	records = gjson.Parse(`[{"svm":{"name":"svm-ad"},"enabled":true}]`).Array()
+	poll()
+
+	for key := range want {
+		assert.Equal(t, "", m.GetInstance("svm-ad").GetLabel(key))
+  }
+}
+
 func TestVolumeExportPolicyLabels(t *testing.T) {
 	for _, version := range []string{"9.12.0", "9.14.0"} {
 		t.Run(version, func(t *testing.T) {
