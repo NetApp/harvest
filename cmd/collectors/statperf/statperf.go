@@ -1168,6 +1168,17 @@ func (s *StatPerf) LoadPlugin(kind string, abc *plugin.AbstractPlugin) plugin.Pl
 	return nil
 }
 
+// instanceErr maps instance-poll errors that mean the object has nothing to collect on this cluster.
+func (s *StatPerf) instanceErr(err error) error {
+	switch {
+	case errs.IsRestErr(err, errs.EntryNotExist):
+		return errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
+	case errs.IsRestErr(err, errs.CounterCollectionDisabled):
+		return errs.New(errs.ErrObjectNotAvailable, err.Error())
+	}
+	return err
+}
+
 // PollInstance updates instance cache
 func (s *StatPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 	var (
@@ -1213,10 +1224,7 @@ func (s *StatPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 	s.RequestMetadata.Reset()
 	records, err = rest.FetchPost(s.Client, &s.RequestMetadata, endpoint, cliCommand, headers)
 	if err != nil {
-		if errs.IsRestErr(err, errs.EntryNotExist) {
-			return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
-		}
-		return nil, err
+		return nil, s.instanceErr(err)
 	}
 
 	var qosWorkloads map[string]gjson.Result

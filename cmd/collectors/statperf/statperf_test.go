@@ -245,6 +245,29 @@ func TestStatPerf_EmptyRecords(t *testing.T) {
 	assert.True(t, errors.Is(err, errs.ErrNoInstance))
 }
 
+func TestInstanceErr(t *testing.T) {
+	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
+	tests := []struct {
+		name string
+		code int64
+		want error
+	}{
+		{name: "counter collection disabled", code: 8585360, want: errs.ErrObjectNotAvailable},
+		{name: "entry does not exist", code: 4, want: errs.ErrNoInstance},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := s.instanceErr(errs.NewRest().Code(tt.code).Build())
+			assert.True(t, errors.Is(err, tt.want))
+		})
+	}
+
+	t.Run("other code unchanged", func(t *testing.T) {
+		in := errs.NewRest().Code(999).Build()
+		assert.Equal(t, s.instanceErr(in), in)
+	})
+}
+
 func TestStatPerf_PollDataSkipsUntilInstancesLoad(t *testing.T) {
 	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
 
