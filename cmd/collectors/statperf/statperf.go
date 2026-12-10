@@ -586,14 +586,14 @@ func (s *StatPerf) PollData() (map[string]*matrix.Matrix, error) {
 
 	// Skip until PollInstance loads instances; standing by on data would stop PollInstance from running.
 	if s.instanceNames.Size() == 0 {
-		s.Logger.Debug("skip data poll, instances not loaded yet")
+		s.Logger.Warn("skip data poll, instances not loaded yet")
 		return nil, nil
 	}
 
 	timestamp := s.Matrix[s.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
 		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
-		s.Logger.Debug("skip data poll, counters not loaded yet")
+		s.Logger.Warn("skip data poll, counters not loaded yet")
 		return nil, nil
 	}
 
