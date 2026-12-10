@@ -5407,7 +5407,7 @@
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Unknown means the setting was not reported. These settings do not change compliance scoring.",
+          "description": "CIFS server and Active Directory details reported by ONTAP for each SVM with CIFS enabled. Unknown means the setting was not reported.\n\n`CIFS Server:` Name of the CIFS server.\n\n`Authentication Style:` Authentication method used by the CIFS server (domain or workgroup).\n\n`AD Domain:` Fully qualified domain name of the Active Directory domain.\n\n`Domain / Workgroup:` NetBIOS name of the domain or workgroup the CIFS server belongs to.\n\n`Organizational Unit:` Active Directory organizational unit where the CIFS server account is created.",
           "fieldConfig": {
             "defaults": {
               "color": {

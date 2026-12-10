@@ -909,15 +909,15 @@ func TestSVMCIFSSecurityLabels(t *testing.T) {
 	poll()
 
 	want := map[string]string{
-		"auth_style":                    "domain",
-		"cifs_domain":                   "lab.example",
-		"domain_workgroup":              "LAB",
-		"organizational_unit":           "OU=Storage,DC=lab,DC=example",
-		"cifs_server":                   "LAB-CIFS",
-		"is_aes_encryption_enabled":     "true",
-		"cifs_ad_ldap_session_security": "sign",
-		"cifs_ad_ldap_use_ldaps":        "true",
-		"use_start_tls_for_ad_ldap":     "false",
+		"cifs_auth_style":                "domain",
+		"cifs_domain":                    "lab.example",
+		"cifs_domain_workgroup":          "LAB",
+		"cifs_organizational_unit":       "OU=Storage,DC=lab,DC=example",
+		"cifs_server":                    "LAB-CIFS",
+		"cifs_is_aes_encryption_enabled": "true",
+		"cifs_ad_ldap_session_security":  "sign",
+		"cifs_ad_ldap_use_ldaps":         "true",
+		"cifs_use_start_tls_for_ad_ldap": "false",
 	}
 
 	for key, value := range want {
@@ -938,7 +938,7 @@ func TestSVMCIFSSecurityLabels(t *testing.T) {
 
 	for key := range want {
 		assert.Equal(t, "", m.GetInstance("svm-ad").GetLabel(key))
-  }
+	}
 }
 
 func TestVolumeExportPolicyLabels(t *testing.T) {

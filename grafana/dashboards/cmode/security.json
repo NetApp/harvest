@@ -4509,7 +4509,7 @@
             "x": 0,
             "y": 43
           },
-          "id": 232,
+          "id": 231,
           "links": [],
           "options": {
             "footer": {
@@ -5442,7 +5442,7 @@
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Unknown means the setting was not reported. These settings do not change compliance scoring.",
+          "description": "CIFS Active Directory security settings reported by ONTAP for each SVM with CIFS enabled. Unknown means the setting was not reported. These settings do not change compliance scoring.\n\n`Authentication Style:` Authentication method used by the CIFS server (domain or workgroup).\n\n`KDC AES (Legacy):` Whether AES encryption is enabled for Kerberos KDC communication (legacy setting).\n\n`AD LDAP Session Security:` Signing or sealing level used for LDAP sessions to Active Directory (none, sign, seal).\n\n`AD LDAP LDAPS:` Whether LDAPS is used for LDAP communication with Active Directory.\n\n`AD LDAP StartTLS:` Whether StartTLS is used for LDAP communication with Active Directory.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -5473,7 +5473,7 @@
             "x": 0,
             "y": 64
           },
-          "id": 231,
+          "id": 232,
           "options": {
             "showHeader": true,
             "sortBy": []
