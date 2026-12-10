@@ -5450,7 +5450,7 @@
           "targets": [
             {
               "exemplar": false,
-              "expr": "label_replace(\n  label_replace(\n    label_replace(\n      label_replace(\n        label_replace(\n          svm_labels{cifs_protocol_enabled=\"true\",cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",svm=~\"$SVM\"},\n          \"cifs_server\",\n          \"Unknown\",\n          \"cifs_server\",\n          \"^$\"\n        ),\n        \"auth_style\",\n        \"Unknown\",\n        \"auth_style\",\n        \"^$\"\n      ),\n      \"cifs_domain\",\n      \"Unknown\",\n      \"cifs_domain\",\n      \"^$\"\n    ),\n    \"domain_workgroup\",\n    \"Unknown\",\n    \"domain_workgroup\",\n    \"^$\"\n  ),\n  \"organizational_unit\",\n  \"Unknown\",\n  \"organizational_unit\",\n  \"^$\"\n)",
+              "expr": "label_replace(\n  label_replace(\n    label_replace(\n      label_replace(\n        label_replace(\n          svm_labels{cifs_protocol_enabled=\"true\",cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",svm=~\"$SVM\"},\n          \"cifs_server\",\n          \"Unknown\",\n          \"cifs_server\",\n          \"^$\"\n        ),\n        \"cifs_auth_style\",\n        \"Unknown\",\n        \"cifs_auth_style\",\n        \"^$\"\n      ),\n      \"cifs_domain\",\n      \"Unknown\",\n      \"cifs_domain\",\n      \"^$\"\n    ),\n    \"cifs_domain_workgroup\",\n    \"Unknown\",\n    \"cifs_domain_workgroup\",\n    \"^$\"\n  ),\n  \"cifs_organizational_unit\",\n  \"Unknown\",\n  \"cifs_organizational_unit\",\n  \"^$\"\n)",
               "format": "table",
               "instant": true,
               "interval": "",
@@ -5469,10 +5469,10 @@
                     "cluster",
                     "svm",
                     "cifs_server",
-                    "auth_style",
+                    "cifs_auth_style",
                     "cifs_domain",
-                    "domain_workgroup",
-                    "organizational_unit"
+                    "cifs_domain_workgroup",
+                    "cifs_organizational_unit"
                   ]
                 }
               }
@@ -5482,23 +5482,23 @@
               "options": {
                 "excludeByName": {},
                 "indexByName": {
-                  "auth_style": 4,
+                  "cifs_auth_style": 4,
                   "cifs_domain": 5,
+                  "cifs_domain_workgroup": 6,
+                  "cifs_organizational_unit": 7,
                   "cifs_server": 3,
                   "cluster": 1,
                   "datacenter": 0,
-                  "domain_workgroup": 6,
-                  "organizational_unit": 7,
                   "svm": 2
                 },
                 "renameByName": {
-                  "auth_style": "Authentication Style",
+                  "cifs_auth_style": "Authentication Style",
                   "cifs_domain": "AD Domain",
+                  "cifs_domain_workgroup": "Domain / Workgroup",
+                  "cifs_organizational_unit": "Organizational Unit",
                   "cifs_server": "CIFS Server",
                   "cluster": "Cluster",
                   "datacenter": "Datacenter",
-                  "domain_workgroup": "Domain / Workgroup",
-                  "organizational_unit": "Organizational Unit",
                   "svm": "SVM"
                 }
               }
