@@ -643,7 +643,7 @@ func (r *RestPerf) PollData() (map[string]*matrix.Matrix, error) {
 	timestamp := r.Matrix[r.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
 		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
-		r.Logger.Debug("skip data poll, counters not loaded yet")
+		r.Logger.Warn("skip data poll, counters not loaded yet")
 		return nil, nil
 	}
 
@@ -652,7 +652,7 @@ func (r *RestPerf) PollData() (map[string]*matrix.Matrix, error) {
 
 	// Workload instances come from PollInstance. Skip until it loads them.
 	if isWorkloadObj && len(prevMat.GetInstances()) == 0 {
-		r.Logger.Debug("skip data poll, instances not loaded yet")
+		r.Logger.Warn("skip data poll, instances not loaded yet")
 		return nil, nil
 	}
 

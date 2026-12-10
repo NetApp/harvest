@@ -367,7 +367,12 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 	timestamp := curMat.GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
 		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
-		z.Logger.Debug("skip data poll, counters not loaded yet")
+		z.Logger.Warn("skip data poll, counters not loaded yet")
+		return nil, nil
+	}
+	if len(prevMat.GetInstances()) == 0 {
+		// PollInstance loads instances. Skip until it succeeds so the instance error stays the status.
+		z.Logger.Warn("skip data poll, instances not loaded yet")
 		return nil, nil
 	}
 
@@ -744,6 +749,7 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 		// Every batch returned ErrNoInstance (all cached instances were deleted).
 		// Skip this poll instead of returning ErrNoInstance, which would put the data task in standby
 		// and suspend the instance task from purging the stale keys and entering standby itself.
+		z.Logger.Info("skip data poll, cached instances no longer exist", slog.Int("instances", len(instanceKeys)))
 		return nil, nil
 	}
 

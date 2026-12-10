@@ -584,16 +584,16 @@ func (s *StatPerf) PollData() (map[string]*matrix.Matrix, error) {
 		records      []gjson.Result
 	)
 
-	// Skip until PollInstance loads instances; standing by on data would stop PollInstance from running.
-	if s.instanceNames.Size() == 0 {
-		s.Logger.Debug("skip data poll, instances not loaded yet")
-		return nil, nil
-	}
-
 	timestamp := s.Matrix[s.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
 		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
-		s.Logger.Debug("skip data poll, counters not loaded yet")
+		s.Logger.Warn("skip data poll, counters not loaded yet")
+		return nil, nil
+	}
+
+	// Skip until PollInstance loads instances; standing by on data would stop PollInstance from running.
+	if s.instanceNames.Size() == 0 {
+		s.Logger.Warn("skip data poll, instances not loaded yet")
 		return nil, nil
 	}
 
@@ -1173,7 +1173,8 @@ func (s *StatPerf) instanceErr(err error) error {
 	switch {
 	case errs.IsRestErr(err, errs.EntryNotExist):
 		return errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
-	case errs.IsRestErr(err, errs.CounterCollectionDisabled):
+	case errs.IsRestErr(err, errs.CounterCollectionDisabled), errs.IsRestErr(err, errs.InstanceNameNotExist):
+		// 8585355 means the hardware is absent, e.g., fcp_port without FC ports, like ZapiPerf's 13001.
 		return errs.New(errs.ErrObjectNotAvailable, err.Error())
 	}
 	return err
