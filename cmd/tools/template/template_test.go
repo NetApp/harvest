@@ -281,6 +281,10 @@ func TestReadPluginCollectsDynamicLabels(t *testing.T) {
 	pluginPath := filepath.Join(t.TempDir(), "plugin.go")
 	source := []byte(`package test
 
+var counterNames = map[string]int{
+	"not_a_label": 1,
+}
+
 func run(instance *Instance, fieldName, value string) {
 	instance.SetLabel("literal_label", value)
 	for label, value := range map[string]string{
@@ -288,13 +292,21 @@ func run(instance *Instance, fieldName, value string) {
 	} {
 		instance.SetLabel(label, value)
 	}
-	instance.SetLabel(fieldName+"_seconds", value)
+	fields := []string{
+		"retention_period",
+		"not_a_counter",
+	}
+	for _, field := range fields {
+		instance.SetLabel(field + "_seconds", value)
+	}
+	key := fieldName + "_ignored"
+	instance.SetLabel(key, value)
 }
 `)
 	err := os.WriteFile(pluginPath, source, 0o600)
 	assert.Nil(t, err)
 
-	model := Model{metrics: []Metric{{left: "retention_period"}}}
+	model := Model{metrics: []Metric{{left: "retention_period"}, {left: "svm"}}}
 	err = readPlugin(pluginPath, &model)
 	assert.Nil(t, err)
 	assert.Equal(t, model.pluginLabels, []string{
