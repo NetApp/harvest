@@ -4588,7 +4588,7 @@
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Configured TLS protocol versions and cipher suites reported by ONTAP. Unknown indicates a missing or empty value.",
+          "description": "Configured TLS protocol versions and cipher suites reported by ONTAP. Unknown indicates a missing or empty value.\n\n`TLS Protocols:` TLS protocol versions enabled on the cluster (e.g. TLSv1.3, TLSv1.2).\n\n`TLS Cipher Suites:` Cipher suites enabled for TLS connections to the cluster.",
           "fieldConfig": {
             "defaults": {
               "custom": {
