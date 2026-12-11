@@ -126,8 +126,8 @@ export_options:
     - svm
     - volume
   instance_labels:
-    - clone_parent_snapshot
     - autosize_mode
+    - clone_parent_snapshot
     - clone_parent_svm
     - clone_parent_volume
     - export_policy

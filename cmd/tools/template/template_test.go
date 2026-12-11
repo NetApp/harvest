@@ -259,6 +259,63 @@ func TestNoTabs(t *testing.T) {
 	}, allTemplatesButEms...)
 }
 
+func TestUnmarshalModelExportOptions(t *testing.T) {
+	model, err := unmarshalModel([]byte(`name: Test
+query: test
+object: test
+counters:
+  - test-counter => test_counter
+export_options:
+  instance_keys:
+    - test_counter
+  instance_labels:
+    - label_one
+    - label_two
+`))
+	assert.Nil(t, err)
+	assert.Equal(t, model.ExportOptions.InstanceKeys, []string{"test_counter"})
+	assert.Equal(t, model.ExportOptions.InstanceLabels, []string{"label_one", "label_two"})
+}
+
+func TestReadPluginCollectsDynamicLabels(t *testing.T) {
+	pluginPath := filepath.Join(t.TempDir(), "plugin.go")
+	source := []byte(`package test
+
+var counterNames = map[string]int{
+	"not_a_label": 1,
+}
+
+func run(instance *Instance, fieldName, value string) {
+	instance.SetLabel("literal_label", value)
+	for label, value := range map[string]string{
+		"map_label": value,
+	} {
+		instance.SetLabel(label, value)
+	}
+	fields := []string{
+		"retention_period",
+		"not_a_counter",
+	}
+	for _, field := range fields {
+		instance.SetLabel(field + "_seconds", value)
+	}
+	key := fieldName + "_ignored"
+	instance.SetLabel(key, value)
+}
+`)
+	err := os.WriteFile(pluginPath, source, 0o600)
+	assert.Nil(t, err)
+
+	model := Model{metrics: []Metric{{left: "retention_period"}, {left: "svm"}}}
+	err = readPlugin(pluginPath, &model)
+	assert.Nil(t, err)
+	assert.Equal(t, model.pluginLabels, []string{
+		"literal_label",
+		"map_label",
+		"retention_period_seconds",
+	})
+}
+
 // TestExportLabelsExist ensures that the values in the `export_options` section of a template are listed in the
 // counters section of the template or created from plugins.
 // Few notes on special cases:

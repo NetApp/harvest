@@ -4,6 +4,10 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"os"
+	"regexp"
+	"strings"
+
 	"github.com/goccy/go-yaml/ast"
 	"github.com/goccy/go-yaml/parser"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
@@ -15,9 +19,6 @@ import (
 	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/tree"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
-	"os"
-	"regexp"
-	"strings"
 )
 
 type Model struct {
@@ -226,7 +227,7 @@ func addExportOptions(tm *Model, n ast.Node) {
 	}
 	instanceLabels := searchNode(n, "instance_labels")
 	if instanceLabels != nil {
-		sn, ok := instanceKeys.(*ast.SequenceNode)
+		sn, ok := instanceLabels.(*ast.SequenceNode)
 		if ok {
 			for _, ikn := range sn.Values {
 				tm.ExportOptions.InstanceLabels = append(tm.ExportOptions.InstanceLabels, node.ToString(ikn))
@@ -376,7 +377,21 @@ func readLabelAgent(template *node.Node, model *Model) error {
 	return nil
 }
 
-var setRe = regexp.MustCompile(`[sS]etLabel\("?(\w+)"?,`)
+var setRe = regexp.MustCompile(`[sS]etLabel\("(\w+)",`)
+
+// labelMapStartRe matches the start of a map literal that is ranged over to set labels, e.g.
+// `for label, value := range map[string]string{`. Keys inside it are collected by labelKeyRe.
+var labelMapStartRe = regexp.MustCompile(`range\s+map\[string]string\{$`)
+var labelKeyRe = regexp.MustCompile(`^"(\w+)"\s*:`)
+
+// stringSliceStartRe and stringSliceEntryRe collect the entries of multi-line string slice literals,
+// e.g. the list of field names a plugin passes to a dynamic SetLabel call.
+var stringSliceStartRe = regexp.MustCompile(`\[]string\{$`)
+var stringSliceEntryRe = regexp.MustCompile(`^"(\w+)",?$`)
+
+// dynamicLabelRe matches SetLabel calls that build the label name from a variable plus a literal suffix,
+// e.g. `SetLabel(fieldName+"_seconds", ...)`.
+var dynamicLabelRe = regexp.MustCompile(`[sS]etLabel\(\s*\w+\s*\+\s*"(\w+)"\s*,`)
 var importRe = regexp.MustCompile(`"(github\.com/netapp/harvest/v2/cmd/collectors/[^"]+)"`)
 
 // delegateRe matches thin-wrapper plugins that reuse another collector's plugin implementation,
@@ -494,6 +509,12 @@ func readPluginFile(fileName string, model *Model, visited map[string]bool) erro
 	defer file.Close()
 
 	imports := make(map[string]string) // package name (last path segment) => import path
+	var (
+		inLabelMap    bool
+		inStringSlice bool
+		sliceEntries  []string
+		suffixes      []string
+	)
 	scanner := bufio.NewScanner(file)
 	scanner.Split(bufio.ScanLines)
 	for scanner.Scan() {
@@ -503,6 +524,25 @@ func readPluginFile(fileName string, model *Model, visited map[string]bool) erro
 		matches := setRe.FindStringSubmatch(trimmed)
 		if len(matches) == 2 {
 			model.pluginLabels = append(model.pluginLabels, matches[1])
+		}
+		switch {
+		case inLabelMap || inStringSlice:
+			if strings.HasPrefix(trimmed, "}") {
+				inLabelMap, inStringSlice = false, false
+			} else if inLabelMap {
+				if km := labelKeyRe.FindStringSubmatch(trimmed); len(km) == 2 {
+					model.pluginLabels = append(model.pluginLabels, km[1])
+				}
+			} else if em := stringSliceEntryRe.FindStringSubmatch(trimmed); len(em) == 2 {
+				sliceEntries = append(sliceEntries, em[1])
+			}
+		case labelMapStartRe.MatchString(trimmed):
+			inLabelMap = true
+		case stringSliceStartRe.MatchString(trimmed):
+			inStringSlice = true
+		}
+		if dm := dynamicLabelRe.FindStringSubmatch(trimmed); len(dm) == 2 {
+			suffixes = append(suffixes, dm[1])
 		}
 
 		if im := importRe.FindStringSubmatch(trimmed); len(im) == 2 {
@@ -521,5 +561,33 @@ func readPluginFile(fileName string, model *Model, visited map[string]bool) erro
 			}
 		}
 	}
+	model.pluginLabels = append(model.pluginLabels, dynamicLabels(model, sliceEntries, suffixes)...)
 	return nil
+}
+
+// dynamicLabels returns the labels created by SetLabel(field+"suffix", ...) calls. A label is only
+// generated for a field that is both listed in one of the plugin's string slices and a counter of the
+// template, so unrelated counters are not treated as having the suffix.
+func dynamicLabels(model *Model, fields []string, suffixes []string) []string {
+	if len(fields) == 0 || len(suffixes) == 0 {
+		return nil
+	}
+	counters := make(map[string]bool)
+	for _, metric := range model.metrics {
+		if metric.right != "" {
+			counters[metric.right] = true
+		} else {
+			counters[metric.left] = true
+		}
+	}
+	var labels []string
+	for _, field := range fields {
+		if !counters[field] {
+			continue
+		}
+		for _, suffix := range suffixes {
+			labels = append(labels, field+suffix)
+		}
+	}
+	return labels
 }

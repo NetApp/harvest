@@ -39,5 +39,5 @@ export_options:
     - class
     - os_type
     - state
-    - type
     - storage_availability_zone
+    - type
