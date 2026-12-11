@@ -6,6 +6,12 @@ package svm
 
 import (
 	"errors"
+	"log/slog"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
 	"github.com/netapp/harvest/v2/cmd/collectors"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
 	"github.com/netapp/harvest/v2/pkg/api/ontapi/zapi"
@@ -15,11 +21,6 @@ import (
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/pkg/slogx"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
-	"log/slog"
-	"regexp"
-	"sort"
-	"strconv"
-	"strings"
 )
 
 const BatchSize = "500"
@@ -259,6 +260,10 @@ func (s *SVM) updateSVM(data *matrix.Matrix) {
 			svmInstance.SetLabel("cifs_ntlm_enabled", cifsData.cifsNtlmEnabled)
 			svmInstance.SetLabel("smb_encryption_required", cifsData.smbEncryption)
 			svmInstance.SetLabel("smb_signing_required", cifsData.smbSigning)
+		} else {
+			svmInstance.RemoveLabel("cifs_ntlm_enabled")
+			svmInstance.RemoveLabel("smb_encryption_required")
+			svmInstance.RemoveLabel("smb_signing_required")
 		}
 
 		// Update nis_domain label in svm
@@ -280,19 +285,21 @@ func (s *SVM) updateSVM(data *matrix.Matrix) {
 		cifsServer, ok := s.cifsServers[svmName]
 		if ok {
 			svmInstance.SetLabel("cifs_protocol_enabled", strconv.FormatBool(cifsServer.enabled))
+		} else {
+			svmInstance.RemoveLabel("cifs_protocol_enabled")
 		}
 
 		// Apply optional CIFS/AD labels without retaining stale values.
 		for label, value := range map[string]string{
-			"auth_style":                    cifsServer.authStyle,
-			"cifs_server":                   cifsServer.server,
-			"cifs_domain":                   cifsServer.domain,
-			"domain_workgroup":              cifsServer.domainWorkgroup,
-			"organizational_unit":           cifsServer.organizationalUnit,
-			"is_aes_encryption_enabled":     cifsData.aesEncryption,
-			"cifs_ad_ldap_session_security": cifsData.adLdapSessionSecurity,
-			"cifs_ad_ldap_use_ldaps":        cifsData.adLdapUseLdaps,
-			"use_start_tls_for_ad_ldap":     cifsData.adLdapStartTLS,
+			"cifs_auth_style":                cifsServer.authStyle,
+			"cifs_server":                    cifsServer.server,
+			"cifs_domain":                    cifsServer.domain,
+			"cifs_domain_workgroup":          cifsServer.domainWorkgroup,
+			"cifs_organizational_unit":       cifsServer.organizationalUnit,
+			"cifs_is_aes_encryption_enabled": cifsData.aesEncryption,
+			"cifs_ad_ldap_session_security":  cifsData.adLdapSessionSecurity,
+			"cifs_ad_ldap_use_ldaps":         cifsData.adLdapUseLdaps,
+			"cifs_use_start_tls_for_ad_ldap": cifsData.adLdapStartTLS,
 		} {
 			if value == "" {
 				svmInstance.RemoveLabel(label)

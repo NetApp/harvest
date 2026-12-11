@@ -4509,7 +4509,7 @@
             "x": 0,
             "y": 43
           },
-          "id": 232,
+          "id": 231,
           "links": [],
           "options": {
             "footer": {
@@ -5442,7 +5442,7 @@
         },
         {
           "datasource": "${DS_PROMETHEUS}",
-          "description": "Unknown means the setting was not reported. These settings do not change compliance scoring.",
+          "description": "CIFS Active Directory security settings reported by ONTAP for each SVM with CIFS enabled. Unknown means the setting was not reported. These settings do not change compliance scoring.\n\n`Authentication Style:` Authentication method used by the CIFS server (domain or workgroup).\n\n`KDC AES (Legacy):` Whether AES encryption is enabled for Kerberos KDC communication (legacy setting).\n\n`AD LDAP Session Security:` Signing or sealing level used for LDAP sessions to Active Directory (none, sign, seal).\n\n`AD LDAP LDAPS:` Whether LDAPS is used for LDAP communication with Active Directory.\n\n`AD LDAP StartTLS:` Whether StartTLS is used for LDAP communication with Active Directory.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -5473,7 +5473,7 @@
             "x": 0,
             "y": 64
           },
-          "id": 231,
+          "id": 232,
           "options": {
             "showHeader": true,
             "sortBy": []
@@ -5482,7 +5482,7 @@
           "targets": [
             {
               "exemplar": false,
-              "expr": "label_replace(\n  label_replace(\n    label_replace(\n      label_replace(\n        label_replace(\n          svm_labels{cifs_protocol_enabled=\"true\",cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",svm=~\"$SVM\"},\n          \"auth_style\",\n          \"Unknown\",\n          \"auth_style\",\n          \"^$\"\n        ),\n        \"is_aes_encryption_enabled\",\n        \"Unknown\",\n        \"is_aes_encryption_enabled\",\n        \"^$\"\n      ),\n      \"cifs_ad_ldap_session_security\",\n      \"Unknown\",\n      \"cifs_ad_ldap_session_security\",\n      \"^$\"\n    ),\n    \"cifs_ad_ldap_use_ldaps\",\n    \"Unknown\",\n    \"cifs_ad_ldap_use_ldaps\",\n    \"^$\"\n  ),\n  \"use_start_tls_for_ad_ldap\",\n  \"Unknown\",\n  \"use_start_tls_for_ad_ldap\",\n  \"^$\"\n)",
+              "expr": "label_replace(\n  label_replace(\n    label_replace(\n      label_replace(\n        label_replace(\n          svm_labels{cifs_protocol_enabled=\"true\",cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",svm=~\"$SVM\"},\n          \"cifs_auth_style\",\n          \"Unknown\",\n          \"cifs_auth_style\",\n          \"^$\"\n        ),\n        \"cifs_is_aes_encryption_enabled\",\n        \"Unknown\",\n        \"cifs_is_aes_encryption_enabled\",\n        \"^$\"\n      ),\n      \"cifs_ad_ldap_session_security\",\n      \"Unknown\",\n      \"cifs_ad_ldap_session_security\",\n      \"^$\"\n    ),\n    \"cifs_ad_ldap_use_ldaps\",\n    \"Unknown\",\n    \"cifs_ad_ldap_use_ldaps\",\n    \"^$\"\n  ),\n  \"cifs_use_start_tls_for_ad_ldap\",\n  \"Unknown\",\n  \"cifs_use_start_tls_for_ad_ldap\",\n  \"^$\"\n)",
               "format": "table",
               "instant": true,
               "interval": "",
@@ -5500,11 +5500,11 @@
                     "datacenter",
                     "cluster",
                     "svm",
-                    "auth_style",
-                    "is_aes_encryption_enabled",
+                    "cifs_auth_style",
+                    "cifs_is_aes_encryption_enabled",
                     "cifs_ad_ldap_session_security",
                     "cifs_ad_ldap_use_ldaps",
-                    "use_start_tls_for_ad_ldap"
+                    "cifs_use_start_tls_for_ad_ldap"
                   ]
                 }
               }
@@ -5514,24 +5514,24 @@
               "options": {
                 "excludeByName": {},
                 "indexByName": {
-                  "auth_style": 3,
                   "cifs_ad_ldap_session_security": 5,
                   "cifs_ad_ldap_use_ldaps": 6,
+                  "cifs_auth_style": 3,
+                  "cifs_is_aes_encryption_enabled": 4,
+                  "cifs_use_start_tls_for_ad_ldap": 7,
                   "cluster": 1,
                   "datacenter": 0,
-                  "is_aes_encryption_enabled": 4,
-                  "svm": 2,
-                  "use_start_tls_for_ad_ldap": 7
+                  "svm": 2
                 },
                 "renameByName": {
-                  "auth_style": "Authentication Style",
                   "cifs_ad_ldap_session_security": "AD LDAP Session Security",
                   "cifs_ad_ldap_use_ldaps": "AD LDAP LDAPS",
+                  "cifs_auth_style": "Authentication Style",
+                  "cifs_is_aes_encryption_enabled": "KDC AES (Legacy)",
+                  "cifs_use_start_tls_for_ad_ldap": "AD LDAP StartTLS",
                   "cluster": "Cluster",
                   "datacenter": "Datacenter",
-                  "is_aes_encryption_enabled": "KDC AES (Legacy)",
-                  "svm": "SVM",
-                  "use_start_tls_for_ad_ldap": "AD LDAP StartTLS"
+                  "svm": "SVM"
                 }
               }
             }
