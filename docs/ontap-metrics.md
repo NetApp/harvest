@@ -7,7 +7,7 @@ These can be generated on demand by running `bin/harvest grafana metrics`. See
 - More information about ONTAP REST performance counters can be found [here](https://docs.netapp.com/us-en/ontap-pcmap-9121/index.html).
 
 ```
-Creation Date : 2026-Nov-30
+Creation Date : 2026-Dec-11
 ONTAP Version: 9.16.1
 ```
 
@@ -17704,6 +17704,7 @@ The `security_account_labels` metric is visualized in the following Grafana dash
 | ONTAP: Security | Highlights | stat | [Cluster Compliant %](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=214) |
 | ONTAP: Security | Highlights | piechart | [Cluster Compliant](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=215) |
 | ONTAP: Security | Cluster Compliance | table | [Cluster Compliance](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=219) |
+| ONTAP: Security | Cluster Compliance | table | [Account Authentication Configuration](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=231) |
 ///
 
 
@@ -17853,6 +17854,7 @@ The `security_labels` metric is visualized in the following Grafana dashboards:
 | ONTAP: Security | Highlights | stat | [Cluster Compliant %](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=214) |
 | ONTAP: Security | Highlights | piechart | [Cluster Compliant](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=215) |
 | ONTAP: Security | Cluster Compliance | table | [Cluster Compliance](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=219) |
+| ONTAP: Security | Cluster Compliance | table | [TLS Configuration](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=233) |
 ///
 
 
@@ -19917,6 +19919,9 @@ The `svm_labels` metric is visualized in the following Grafana dashboards:
 | ONTAP: Security | Highlights | piechart | [SVM Autonomous Ransomware Protection](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=209) |
 | ONTAP: Security | Cluster Compliance | table | [Cluster Compliance](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=219) |
 | ONTAP: Security | SVM Compliance | table | [SVM Compliance](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=225) |
+| ONTAP: Security | SVM Compliance | table | [CIFS Active Directory Security](/d/cdot-security/ontap3a-security?orgId=1&viewPanel=232) |
+| ONTAP: SMB | Highlights | table | [CIFS Server and Domain Details](/d/cdot-smb/ontap3a-smb?orgId=1&viewPanel=105) |
+| ONTAP: SVM | CIFS | table | [CIFS Active Directory Details](/d/cdot-svm/ontap3a-svm?orgId=1&viewPanel=632) |
 ///
 
 

@@ -909,15 +909,15 @@ func TestSVMCIFSSecurityLabels(t *testing.T) {
 	poll()
 
 	want := map[string]string{
-		"auth_style":                    "domain",
-		"cifs_domain":                   "lab.example",
-		"domain_workgroup":              "LAB",
-		"organizational_unit":           "OU=Storage,DC=lab,DC=example",
-		"cifs_server":                   "LAB-CIFS",
-		"is_aes_encryption_enabled":     "true",
-		"cifs_ad_ldap_session_security": "sign",
-		"cifs_ad_ldap_use_ldaps":        "true",
-		"use_start_tls_for_ad_ldap":     "false",
+		"cifs_auth_style":                "domain",
+		"cifs_domain":                    "lab.example",
+		"cifs_domain_workgroup":          "LAB",
+		"cifs_organizational_unit":       "OU=Storage,DC=lab,DC=example",
+		"cifs_server":                    "LAB-CIFS",
+		"cifs_is_aes_encryption_enabled": "true",
+		"cifs_ad_ldap_session_security":  "sign",
+		"cifs_ad_ldap_use_ldaps":         "true",
+		"cifs_use_start_tls_for_ad_ldap": "false",
 	}
 
 	for key, value := range want {
@@ -938,7 +938,7 @@ func TestSVMCIFSSecurityLabels(t *testing.T) {
 
 	for key := range want {
 		assert.Equal(t, "", m.GetInstance("svm-ad").GetLabel(key))
-  }
+	}
 }
 
 func TestVolumeExportPolicyLabels(t *testing.T) {
@@ -1387,6 +1387,94 @@ func TestSnapMirrorPolicyLabels(t *testing.T) {
 			}
 
 			assert.Equal(t, 2, len(seen))
+		})
+	}
+}
+
+func TestSecurityTLSLabels(t *testing.T) {
+	r := newRest("Security", "security.yaml", "../../../conf")
+
+	tests := []struct {
+		name         string
+		tls          string
+		wantCiphers  string
+		wantVersions string
+	}{
+		{
+			name: "multiple values",
+			tls: `,"tls":{
+                "cipher_suites":["TLS_AES_256_GCM_SHA384","TLS_AES_128_GCM_SHA256"],
+                "protocol_versions":["TLSv1.3","TLSv1.2"]
+            }`,
+			wantCiphers:  "TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384",
+			wantVersions: "TLSv1.2,TLSv1.3",
+		},
+		{
+			name: "configuration changed",
+			tls: `,"tls":{
+                "cipher_suites":["TLS_AES_128_GCM_SHA256"],
+                "protocol_versions":["TLSv1.3"]
+            }`,
+			wantCiphers:  "TLS_AES_128_GCM_SHA256",
+			wantVersions: "TLSv1.3",
+		},
+		{
+			name: "empty arrays",
+			tls: `,"tls":{
+                "cipher_suites":[],
+                "protocol_versions":[]
+            }`,
+		},
+		{
+			name: "configuration restored",
+			tls: `,"tls":{
+                "cipher_suites":["TLS_AES_256_GCM_SHA384"],
+                "protocol_versions":["TLSv1.2"]
+            }`,
+			wantCiphers:  "TLS_AES_256_GCM_SHA384",
+			wantVersions: "TLSv1.2",
+		},
+		{
+			name: "missing cipher suites",
+			tls: `,"tls":{
+                "protocol_versions":["TLSv1.3"]
+            }`,
+			wantVersions: "TLSv1.3",
+		},
+		{
+			name: "missing TLS fields",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := gjson.Parse(`[
+                {
+                    "fips":{"enabled":true},
+                    "management_protocols":{
+                        "rsh_enabled":false,
+                        "telnet_enabled":false
+                    }` + tt.tls + `
+                }
+            ]`).Array()
+
+			_, _ = r.pollData(data, set.New(), set.New())
+
+			instances := r.Matrix[r.Object].GetInstances()
+			if len(instances) != 1 {
+				t.Fatalf("expected one security instance, got %d", len(instances))
+			}
+
+			for _, instance := range instances {
+				labels := instance.GetLabels()
+
+				assert.Equal(t, "true", labels["fips_enabled"])
+				assert.Equal(t, "false", labels["rsh_enabled"])
+				assert.Equal(t, "false", labels["telnet_enabled"])
+
+				assert.Equal(t, tt.wantCiphers, labels["tls_ciphers"])
+				assert.Equal(t, tt.wantVersions, labels["tls_versions"])
+			}
 		})
 	}
 }

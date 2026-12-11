@@ -112,15 +112,15 @@ func TestCifsAndProtocolLabels(t *testing.T) {
 	assert.Equal(t, inst.GetLabel("smb_encryption_required"), "false")
 	assert.Equal(t, inst.GetLabel("smb_signing_required"), "true")
 	assert.Equal(t, inst.GetLabel("cifs_protocol_enabled"), "true")
-	assert.Equal(t, inst.GetLabel("auth_style"), "domain")
+	assert.Equal(t, inst.GetLabel("cifs_auth_style"), "domain")
 	assert.Equal(t, inst.GetLabel("cifs_server"), "LAB-CIFS")
 	assert.Equal(t, inst.GetLabel("cifs_domain"), "lab.example")
-	assert.Equal(t, inst.GetLabel("domain_workgroup"), "LAB")
-	assert.Equal(t, inst.GetLabel("organizational_unit"), "OU=Storage,DC=lab,DC=example")
-	assert.Equal(t, inst.GetLabel("is_aes_encryption_enabled"), "true")
+	assert.Equal(t, inst.GetLabel("cifs_domain_workgroup"), "LAB")
+	assert.Equal(t, inst.GetLabel("cifs_organizational_unit"), "OU=Storage,DC=lab,DC=example")
+	assert.Equal(t, inst.GetLabel("cifs_is_aes_encryption_enabled"), "true")
 	assert.Equal(t, inst.GetLabel("cifs_ad_ldap_session_security"), "seal")
 	assert.Equal(t, inst.GetLabel("cifs_ad_ldap_use_ldaps"), "true")
-	assert.Equal(t, inst.GetLabel("use_start_tls_for_ad_ldap"), "false")
+	assert.Equal(t, inst.GetLabel("cifs_use_start_tls_for_ad_ldap"), "false")
 	assert.Equal(t, inst.GetLabel("nfs_protocol_enabled"), "true")
 	assert.Equal(t, inst.GetLabel("nis_domain"), "nis.example.com")
 	assert.Equal(t, inst.GetLabel("iscsi_authentication_type"), "chap")
@@ -150,7 +150,7 @@ func TestAbsentMapsLeaveLabelsUnset(t *testing.T) {
 		"fpolicy_enabled", "fpolicy_name", "ldap_session_security",
 		"nfs_kerberos_protocol_enabled", "ciphers", "insecured",
 		"ns_source", "ns_db",
-		"auth_style", "cifs_server", "cifs_domain", "domain_workgroup", "organizational_unit", "is_aes_encryption_enabled", "cifs_ad_ldap_session_security", "cifs_ad_ldap_use_ldaps", "use_start_tls_for_ad_ldap",
+		"cifs_auth_style", "cifs_server", "cifs_domain", "cifs_domain_workgroup", "cifs_organizational_unit", "cifs_is_aes_encryption_enabled", "cifs_ad_ldap_session_security", "cifs_ad_ldap_use_ldaps", "cifs_use_start_tls_for_ad_ldap",
 	} {
 		if got := inst.GetLabel(label); got != "" {
 			t.Errorf("label %q: got %q, want it unset", label, got)
@@ -159,7 +159,7 @@ func TestAbsentMapsLeaveLabelsUnset(t *testing.T) {
 
 	// Previously collected CIFS labels must not survive a missing response.
 	for _, label := range []string{
-		"auth_style", "cifs_server", "cifs_domain", "domain_workgroup", "organizational_unit", "is_aes_encryption_enabled", "cifs_ad_ldap_session_security", "cifs_ad_ldap_use_ldaps", "use_start_tls_for_ad_ldap",
+		"cifs_auth_style", "cifs_server", "cifs_domain", "cifs_domain_workgroup", "cifs_organizational_unit", "cifs_is_aes_encryption_enabled", "cifs_ad_ldap_session_security", "cifs_ad_ldap_use_ldaps", "cifs_use_start_tls_for_ad_ldap",
 	} {
 		inst.SetLabel(label, "stale")
 	}
@@ -167,7 +167,7 @@ func TestAbsentMapsLeaveLabelsUnset(t *testing.T) {
 	newSVM().updateSVM(data)
 
 	for _, label := range []string{
-		"auth_style", "cifs_server", "cifs_domain", "domain_workgroup", "organizational_unit", "is_aes_encryption_enabled", "cifs_ad_ldap_session_security", "cifs_ad_ldap_use_ldaps", "use_start_tls_for_ad_ldap",
+		"cifs_auth_style", "cifs_server", "cifs_domain", "cifs_domain_workgroup", "cifs_organizational_unit", "cifs_is_aes_encryption_enabled", "cifs_ad_ldap_session_security", "cifs_ad_ldap_use_ldaps", "cifs_use_start_tls_for_ad_ldap",
 	} {
 		_, exists := inst.GetLabels()[label]
 		assert.False(t, exists)
