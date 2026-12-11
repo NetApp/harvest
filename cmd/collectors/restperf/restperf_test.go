@@ -1,6 +1,7 @@
 package restperf
 
 import (
+	"errors"
 	"fmt"
 	"github.com/google/go-cmp/cmp"
 	"github.com/netapp/harvest/v2/assert"
@@ -9,14 +10,20 @@ import (
 	"github.com/netapp/harvest/v2/cmd/poller/collector"
 	"github.com/netapp/harvest/v2/cmd/poller/options"
 	"github.com/netapp/harvest/v2/cmd/tools/rest"
+	"github.com/netapp/harvest/v2/pkg/auth"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/pkg/set"
 	"github.com/netapp/harvest/v2/pkg/tree"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
 	"github.com/netapp/harvest/v2/third_party/tidwall/gjson"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 	"unsafe"
@@ -421,6 +428,53 @@ func TestAllowPartialAggregationSequence(t *testing.T) {
 	runPartialAggregationTests(t, r, "testdata/allowPartialAggregation/", cases)
 }
 
+// Before PollCounter succeeds there is no timestamp metric. PollData skips instead of failing,
+// so the counter task's error stays the reported status.
+func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	r := newRestPerf("SystemNode", "system_node.yaml")
+
+	got, err := r.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
+func TestPollDataWorkloadSkipsUntilInstancesLoad(t *testing.T) {
+	r := newRestPerf("Workload", "workload.yaml")
+	r.Prop.Query = qosQuery
+	collectors.EnsureTimestampMetric(r.Matrix[r.Object], r.Logger)
+
+	got, err := r.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
+func TestPollCounterEmptyRecords(t *testing.T) {
+	r := newRestPerf("SystemNode", "system_node.yaml")
+	_, err := r.pollCounter([]gjson.Result{}, 0)
+	assert.True(t, errors.Is(err, errs.ErrNoMetric))
+}
+
+func TestPollCounterEmptySchemaKeepsCounters(t *testing.T) {
+	tests := []struct {
+		name     string
+		response string
+	}{
+		{name: "empty counter_schemas", response: `{"name": "system:node", "counter_schemas": []}`},
+		{name: "missing counter_schemas", response: `{"name": "system:node"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newRestPerf("SystemNode", "system_node.yaml")
+			want := len(r.Prop.Metrics)
+			assert.True(t, want > 0)
+
+			_, err := r.pollCounter([]gjson.Result{gjson.Parse(tt.response)}, 0)
+			assert.True(t, errors.Is(err, errs.ErrNoMetric))
+			assert.Equal(t, len(r.Prop.Metrics), want)
+		})
+	}
+}
+
 func newRestPerf(object string, path string) *RestPerf {
 	var err error
 	homePath := "../../../"
@@ -597,4 +651,63 @@ func processAndCookCounters(r *RestPerf, pollData []rest.PerfRecord, prevMat *ma
 	metricCount, _, _ := r.processPerfRecords(pollData, curMat, prevMat, set.New())
 	got, err := r.cookCounters(curMat, prevMat)
 	return got, metricCount, err
+}
+
+func TestHandleError(t *testing.T) {
+	tests := []struct {
+		code         errs.OntapRestCode
+		wantNotAvail bool
+		wantRestCode bool
+	}{
+		{code: errs.TableNotFound, wantNotAvail: true},
+		// APINotFound keeps the REST error, so handlePollError reports "API not found" like the Rest collector.
+		{code: errs.APINotFound, wantRestCode: true},
+	}
+	r := &RestPerf{}
+	for _, tt := range tests {
+		t.Run(tt.code.Name, func(t *testing.T) {
+			restErr := errs.NewRest().StatusCode(404).Message(tt.code.Name).Code(tt.code.Code).API("api/cluster/counter/tables/fcvi").Build()
+			_, err := r.handleError(restErr, "api/cluster/counter/tables/fcvi")
+			assert.Equal(t, errors.Is(err, errs.ErrObjectNotAvailable), tt.wantNotAvail)
+			assert.Equal(t, errs.IsRestErr(err, tt.code), tt.wantRestCode)
+			if !tt.wantNotAvail {
+				// Poller.truncateReason cuts at the first ":", so the prefix before ":" becomes the reason label.
+				prefix, _, _ := strings.Cut(err.Error(), ":")
+				assert.Equal(t, prefix, "failed to fetch data")
+			}
+		})
+	}
+}
+
+// A missing table at the data poll stands by like the counter and instance polls, instead of failing.
+func TestPollDataTableMissingIsNotAvailable(t *testing.T) {
+	r := newRestPerf("SystemNode", "system_node.yaml")
+
+	counters := jsonToPerfRecords("testdata/allowPartialAggregation/counters.json")
+	_, err := r.pollCounter(counters[0].Records.Array(), 0)
+	assert.Nil(t, err)
+	pollInstance := jsonToPerfRecords("testdata/allowPartialAggregation/poll-instance.json")
+	_, err = r.pollInstance(r.Matrix[r.Object], perfToJSON(pollInstance), 0)
+	assert.Nil(t, err)
+
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = fmt.Fprintf(w, `{"error":{"message":%q,"code":"%d"}}`, errs.TableNotFound.Name, errs.TableNotFound.Code)
+	}))
+	t.Cleanup(server.Close)
+
+	poller := &conf.Poller{
+		Addr:           strings.TrimPrefix(server.URL, "https://"),
+		Username:       "test-user",
+		Password:       "test-password",
+		UseInsecureTLS: new(true),
+	}
+	client, err := rest.New(poller, 5*time.Second, auth.NewCredentials(poller, slog.New(slog.DiscardHandler)))
+	assert.Nil(t, err)
+	r.Client = client
+
+	_, err = r.PollData()
+
+	assert.ErrorIs(t, err, errs.ErrObjectNotAvailable)
 }

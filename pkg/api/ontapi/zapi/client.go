@@ -322,11 +322,7 @@ func (c *Client) InvokeZapiCallStream(request *node.Node, processBatch func([]*n
 // this method should only be called after building the request
 func (c *Client) Invoke(testFilePath string) (*node.Node, error) {
 	if testFilePath != "" {
-		testData, err := tree.ImportXML(testFilePath)
-		if err != nil {
-			return nil, err
-		}
-		return testData, nil
+		return importTestXML(testFilePath)
 	}
 	result, _, _, err := c.invokeWithAuthRetry(false)
 	return result, err
@@ -339,7 +335,7 @@ func (c *Client) Invoke(testFilePath string) (*node.Node, error) {
 // Use the returned tag for subsequent calls to this method
 func (c *Client) InvokeBatchRequest(request *node.Node, tag string, testFilePath string, headers ...map[string]string) (Response, error) {
 	if testFilePath != "" && tag != "" {
-		testData, err := tree.ImportXML(testFilePath)
+		testData, err := importTestXML(testFilePath)
 		if err != nil {
 			return Response{}, err
 		}
@@ -412,11 +408,8 @@ func (c *Client) InvokeRequest(request *node.Node) (*node.Node, error) {
 // This method should only be called after building the request
 func (c *Client) InvokeWithTimers(testFilePath string, headers ...map[string]string) (*node.Node, time.Duration, time.Duration, error) {
 	if testFilePath != "" {
-		testData, err := tree.ImportXML(testFilePath)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		return testData, 0, 0, nil
+		testData, err := importTestXML(testFilePath)
+		return testData, 0, 0, err
 	}
 	return c.invokeWithAuthRetry(true, headers...)
 }
@@ -469,8 +462,6 @@ func (c *Client) invoke(withTimers bool, headers ...map[string]string) (*node.No
 		responseT, parseT time.Duration
 		body              []byte
 		status            string
-		reason            string
-		errNum            string
 		found             bool
 		err               error
 	)
@@ -545,20 +536,54 @@ func (c *Client) invoke(withTimers bool, headers ...map[string]string) (*node.No
 	}
 
 	if status != "passed" {
-		reason, _ = result.GetAttrValueS("reason")
-		if reason == "" {
-			reason = "no reason"
-		}
-		errNum, _ = result.GetAttrValueS("errno")
-		if errNum == errs.ZAPIPermissionDenied {
-			err = errs.New(errs.ErrPermissionDenied, reason, errs.WithErrorNum(errNum))
-		} else {
-			err = errs.New(errs.ErrAPIRequestRejected, reason, errs.WithErrorNum(errNum))
-		}
-		return result, responseT, parseT, err
+		reason, _ := result.GetAttrValueS("reason")
+		errNum, _ := result.GetAttrValueS("errno")
+		return result, responseT, parseT, statusError(reason, errNum)
 	}
 
 	return result, responseT, parseT, nil
+}
+
+// importTestXML loads a unit test fixture. A fixture with a status other than "passed" returns the
+// same error as a live response, so tests can cover ONTAP errors such as errno 61110.
+func importTestXML(testFilePath string) (*node.Node, error) {
+	testData, err := tree.ImportXML(testFilePath)
+	if err != nil {
+		return nil, err
+	}
+	if status, ok := testData.GetAttrValueS("status"); ok && status != "passed" {
+		reason, _ := testData.GetAttrValueS("reason")
+		errNum, _ := testData.GetAttrValueS("errno")
+		return nil, statusError(reason, errNum)
+	}
+	return testData, nil
+}
+
+// statusError maps a failed ZAPI response (status != "passed") to a Harvest error.
+// Add a standby case only for an errno and reason known to be harmless; everything unknown
+// defaults to ErrAPIRequestRejected so new or reworded ONTAP errors remain visible.
+func statusError(reason, errNum string) error {
+	if reason == "" {
+		reason = "no reason"
+	}
+	sentinel := errs.ErrAPIRequestRejected
+	switch errNum {
+	case errs.ZAPIPermissionDenied:
+		sentinel = errs.ErrPermissionDenied
+	case errs.ZAPINoInstances:
+		sentinel = errs.ErrNoInstance
+	case errs.ZAPIAPINotFound:
+		// "Unable to find API": this ZAPI doesn't exist on this ONTAP version or platform, like REST's APINotFound.
+		sentinel = errs.ErrObjectNotAvailable
+	case errs.ZAPIInternalError:
+		// 13001 is ONTAP's catch-all ("System busy", "Timeout: Operation"), so only stand by when the
+		// object is disabled or absent (including a misspelled `query` in a custom perf template).
+		if strings.HasPrefix(reason, "Counter collection is disabled") || // fcvi, nvm_mirror
+			(strings.HasPrefix(reason, `Object "`) && strings.HasSuffix(reason, "was not found.")) { // nfsv4_2, workload_queue_combined
+			sentinel = errs.ErrObjectNotAvailable
+		}
+	}
+	return errs.New(sentinel, reason, errs.WithErrorNum(errNum))
 }
 
 func (c *Client) TraceLogSet(collectorName string, config *node.Node) {

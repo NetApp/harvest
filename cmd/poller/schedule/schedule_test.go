@@ -41,6 +41,34 @@ func TestSchedule_Recover(t *testing.T) {
 	}
 }
 
+func TestTask_RetryIn(t *testing.T) {
+	s := New()
+	assert.Nil(t, s.NewTaskString("counter", "24h", 0, nil, false, ""))
+	assert.Nil(t, s.NewTaskString("data", "1m", 0, nil, false, ""))
+	counter := s.GetTask("counter")
+	data := s.GetTask("data")
+
+	counter.Start()
+	counter.RetryIn(5 * time.Minute)
+	assert.Equal(t, counter.GetInterval(), 24*time.Hour)
+	assert.True(t, counter.NextDue() <= 5*time.Minute && counter.NextDue() > 4*time.Minute)
+
+	// The next run resets the timer, so the task is back on its normal schedule.
+	counter.Start()
+	assert.True(t, counter.NextDue() > 23*time.Hour)
+
+	// A non-positive retry would make the task due immediately and spin the collector.
+	counter.RetryIn(0)
+	assert.True(t, counter.NextDue() > 23*time.Hour)
+
+	data.Start()
+	before := data.NextDue()
+	data.RetryIn(5 * time.Minute)
+	assert.Equal(t, data.GetInterval(), time.Minute)
+	assert.True(t, data.NextDue() <= before)
+	assert.True(t, data.NextDue() > 50*time.Second)
+}
+
 func TestNewTaskString(t *testing.T) {
 	// Define a dummy function for the task
 	f := func() (map[string]*matrix.Matrix, error) {

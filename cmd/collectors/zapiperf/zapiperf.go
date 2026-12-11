@@ -366,7 +366,9 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 
 	timestamp := curMat.GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
-		return nil, errs.New(errs.ErrConfig, "missing timestamp metric") // @TODO errconfig??
+		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
+		z.Logger.Debug("skip data poll, counters not loaded yet")
+		return nil, nil
 	}
 
 	// for updating metadata
@@ -483,26 +485,34 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 		response, rd, pd, err := z.Client.InvokeWithTimers(z.testFilePath, headers)
 
 		if err != nil {
-			errMsg := strings.ToLower(err.Error())
-			// if ONTAP complains about batch size, use a smaller batch size
-			if strings.Contains(errMsg, "resource limit exceeded") && z.batchSize > 100 {
-				z.Logger.Error(
-					"Changed batch_size",
-					slogx.Err(err),
-					slog.Int("oldBatchSize", z.batchSize),
-					slog.Int("newBatchSize", z.batchSize-100),
-				)
-				z.batchSize -= 100
-				return nil, nil
-			} else if strings.Contains(errMsg, "timeout: operation") && z.batchSize > 100 {
-				z.Logger.Error(
-					"ONTAP timeout, reducing batch size",
-					slogx.Err(err),
-					slog.Int("oldBatchSize", z.batchSize),
-					slog.Int("newBatchSize", z.batchSize-100),
-				)
-				z.batchSize -= 100
-				return nil, nil
+			if errors.Is(err, errs.ErrNoInstance) {
+				// All requested instances in this batch were deleted after the last instance poll.
+				// Keep polling remaining batches, as RestPerf does; the scheduled instance task purges stale keys.
+				continue
+			}
+			if z.batchSize > 100 {
+				errMsg := strings.ToLower(err.Error())
+				switch {
+				// if ONTAP complains about batch size, use a smaller batch size
+				case strings.Contains(errMsg, "resource limit exceeded"):
+					z.Logger.Error(
+						"Changed batch_size",
+						slogx.Err(err),
+						slog.Int("oldBatchSize", z.batchSize),
+						slog.Int("newBatchSize", z.batchSize-100),
+					)
+					z.batchSize -= 100
+					return nil, nil
+				case strings.Contains(errMsg, "timeout: operation"):
+					z.Logger.Error(
+						"ONTAP timeout, reducing batch size",
+						slogx.Err(err),
+						slog.Int("oldBatchSize", z.batchSize),
+						slog.Int("newBatchSize", z.batchSize-100),
+					)
+					z.batchSize -= 100
+					return nil, nil
+				}
 			}
 			return nil, err
 		}
@@ -729,6 +739,13 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 			} // end loop over counters
 		} // end loop over instances
 	} // end batch request
+
+	if batchCount == 0 && len(instanceKeys) > 0 {
+		// Every batch returned ErrNoInstance (all cached instances were deleted).
+		// Skip this poll instead of returning ErrNoInstance, which would put the data task in standby
+		// and suspend the instance task from purging the stale keys and entering standby itself.
+		return nil, nil
+	}
 
 	if z.Query == objWorkloadDetail || z.Query == objWorkloadDetailVolume {
 		if rd, pd, err := z.getParentOpsCounters(curMat, z.keyName); err == nil {
@@ -990,6 +1007,9 @@ func (z *ZapiPerf) getParentOpsCounters(data *matrix.Matrix, keyAttr string) (ti
 
 		response, rt, pt, err := z.Client.InvokeWithTimers("")
 		if err != nil {
+			if errors.Is(err, errs.ErrNoInstance) {
+				continue
+			}
 			return apiT, parseT, err
 		}
 
@@ -1075,7 +1095,6 @@ func (z *ZapiPerf) PollCounter() (map[string]*matrix.Matrix, error) {
 		apiD                                     time.Duration
 	)
 
-	z.scalarCounters = make([]string, 0)
 	counters = make(map[string]*node.Node)
 	oldMetrics = set.New()           // current set of metrics, so we can remove from matrix if not updated
 	oldLabels = set.New()            // current set of labels
@@ -1139,6 +1158,8 @@ func (z *ZapiPerf) PollCounter() (map[string]*matrix.Matrix, error) {
 		return nil, errs.New(errs.ErrNoMetric, "no counters in response")
 	}
 
+	// Reset after the response is validated, so a failed poll keeps the previous counters.
+	z.scalarCounters = make([]string, 0)
 	for key, counter := range counters {
 
 		// override counter properties from template
@@ -1559,6 +1580,20 @@ func parseHistogramLabels(elem *node.Node) ([]string, string) {
 	return labels, msg
 }
 
+// instanceListErr reports 13001 "Instance name does not exist" from perf-object-instance-list-info-iter
+// as ErrObjectNotAvailable: when listing instances, it means the object is not used on this cluster (e.g., fcp_port).
+// Scoped to this request so an unexpected 13001 from another ZAPI still fails.
+func instanceListErr(requestName string, err error) error {
+	if requestName != "perf-object-instance-list-info-iter" {
+		return err
+	}
+	herr, ok := errors.AsType[errs.HarvestError](err)
+	if ok && herr.ErrNum == errs.ZAPIInternalError && strings.HasPrefix(herr.Message, "Instance name does not exist") {
+		return errs.New(errs.ErrObjectNotAvailable, herr.Message, errs.WithErrorNum(herr.ErrNum))
+	}
+	return err
+}
+
 // PollInstance updates instance cache
 func (z *ZapiPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 
@@ -1647,24 +1682,20 @@ func (z *ZapiPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 		responseData, batchErr := z.Client.InvokeBatchRequest(request, batchTag, z.testFilePath, headers)
 
 		if batchErr != nil {
-			if errors.Is(batchErr, errs.ErrAPIRequestRejected) {
-				z.Logger.Info(
-					batchErr.Error(),
-					slog.String("request", request.GetNameS()),
-					slog.String("batchTag", batchTag),
-				)
-			} else {
-				z.Logger.Error(
+			apiD += time.Since(apiT)
+			// 61110: no (more) instances match. Leave fetchErr nil so the purge below drops deleted instances.
+			if !errors.Is(batchErr, errs.ErrNoInstance) {
+				// Logged by handlePollError.
+				z.Logger.Debug(
 					"InvokeBatchRequest failed",
 					slogx.Err(batchErr),
 					slog.String("request", request.GetNameS()),
 					slog.String("batchTag", batchTag),
 				)
+				// Propagate the request error instead of reporting ErrNoInstance, so the framework can
+				// classify it. ErrConnection gets a 4s retry instead of a 10m standby.
+				fetchErr = instanceListErr(request.GetNameS(), batchErr)
 			}
-			apiD += time.Since(apiT)
-			// Propagate the request error instead of reporting ErrNoInstance, so the framework can
-			// classify it. ErrConnection gets a 4s retry instead of a 10m standby.
-			fetchErr = batchErr
 			break
 		}
 

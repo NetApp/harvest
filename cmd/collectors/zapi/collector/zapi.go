@@ -5,6 +5,7 @@
 package zapi
 
 import (
+	"errors"
 	"fmt"
 	"github.com/netapp/harvest/v2/cmd/collectors"
 	"github.com/netapp/harvest/v2/cmd/collectors/plugins/qospolicyadaptive"
@@ -354,7 +355,7 @@ func (z *Zapi) PollData() (map[string]*matrix.Matrix, error) {
 		response, tag, ad, pd, err = z.Client.InvokeBatchWithTimers(request, tag)
 
 		if err != nil {
-			return nil, err
+			return nil, sensorErr(z.Query, err)
 		}
 
 		if response == nil {
@@ -433,6 +434,20 @@ func (z *Zapi) PollData() (map[string]*matrix.Matrix, error) {
 	}
 
 	return z.Matrix, nil
+}
+
+// sensorErr reports errno 13114 "invalid operation" from environment-sensors-get-iter as ErrNoInstance.
+// ONTAP returns it on platforms without sensors, e.g., a vsim, where REST returns no records.
+// 13114 is not mapped for every request, since a malformed request can also return it.
+func sensorErr(query string, err error) error {
+	if query != "environment-sensors-get-iter" {
+		return err
+	}
+	herr, ok := errors.AsType[errs.HarvestError](err)
+	if !ok || herr.ErrNum != errs.ZAPIInvalidOperation {
+		return err
+	}
+	return errs.New(errs.ErrNoInstance, herr.Message, errs.WithErrorNum(herr.ErrNum))
 }
 
 func (z *Zapi) CollectAutoSupport(p *collector.Payload) {

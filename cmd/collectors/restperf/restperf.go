@@ -229,7 +229,10 @@ func (r *RestPerf) pollCounter(records []gjson.Result, apiD time.Duration) (map[
 	)
 
 	mat := r.Matrix[r.Object]
-	firstRecord := records[0]
+	if len(records) == 0 {
+		return nil, errs.New(errs.ErrNoMetric, "no counters in response")
+	}
+	firstRecord := records[0] //nolint:gosec // G602 false positive: guarded by the len check above
 
 	parseT = time.Now()
 
@@ -237,6 +240,10 @@ func (r *RestPerf) pollCounter(records []gjson.Result, apiD time.Duration) (map[
 		counterSchema = firstRecord.Get("counter_schemas")
 	} else {
 		return nil, errs.New(errs.ErrConfig, "no data found")
+	}
+	// Return before pruning r.Prop.Metrics, so the previous counters are kept.
+	if len(counterSchema.Array()) == 0 {
+		return nil, errs.New(errs.ErrNoMetric, "no counters in response")
 	}
 	seenMetrics := make(map[string]bool)
 
@@ -635,14 +642,22 @@ func (r *RestPerf) PollData() (map[string]*matrix.Matrix, error) {
 
 	timestamp := r.Matrix[r.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
-		return nil, errs.New(errs.ErrConfig, "missing timestamp metric")
+		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
+		r.Logger.Debug("skip data poll, counters not loaded yet")
+		return nil, nil
+	}
+
+	isWorkloadObj := isWorkloadObject(r.Prop.Query) || isWorkloadDetailObject(r.Prop.Query)
+	prevMat = r.Matrix[r.Object]
+
+	// Workload instances come from PollInstance. Skip until it loads them.
+	if isWorkloadObj && len(prevMat.GetInstances()) == 0 {
+		r.Logger.Debug("skip data poll, instances not loaded yet")
+		return nil, nil
 	}
 
 	startTime = time.Now()
 	r.RequestMetadata.Reset()
-
-	isWorkloadObj := isWorkloadObject(r.Prop.Query) || isWorkloadDetailObject(r.Prop.Query)
-	prevMat = r.Matrix[r.Object]
 
 	// Track old instances before processing batches
 	oldInstances := set.New()
@@ -772,12 +787,12 @@ func (r *RestPerf) PollData() (map[string]*matrix.Matrix, error) {
 		if err != nil {
 			// When requesting batches, ONTAP sometimes returns no instances for a batch.
 			// We need to continue requesting batches when that happens since subsequent batches may still have existing instances.
-			// We should not stop batch iteration on errs.ErrNoInstance.
-			if !errors.Is(err, errs.ErrNoInstance) {
-				return nil, err
+			if errors.Is(err, errs.ErrNoInstance) {
+				noInstanceErr = err
+				continue
 			}
-			noInstanceErr = err
-			continue
+			// Classify the error the same way as the counter and instance polls, e.g., a missing table stands by.
+			return r.handleError(err, href)
 		}
 	}
 
@@ -1662,15 +1677,17 @@ func (r *RestPerf) updateQosLabels(qos gjson.Result, instance *matrix.Instance) 
 }
 
 func (r *RestPerf) handleError(err error, href string) (map[string]*matrix.Matrix, error) {
-	if errs.IsRestErr(err, errs.TableNotFound) || errs.IsRestErr(err, errs.APINotFound) {
-		// the table or API does not exist. return ErrAPIRequestRejected so the task goes to stand-by
+	if errs.IsRestErr(err, errs.TableNotFound) {
+		// the counter table does not exist on this cluster, stand by
 		return nil, fmt.Errorf(
 			"polling href=[%s] err: %w",
 			collectors.TruncateURL(href),
-			errs.New(errs.ErrAPIRequestRejected, err.Error()),
+			errs.New(errs.ErrObjectNotAvailable, err.Error()),
 		)
 	}
-	return nil, fmt.Errorf("failed to fetch data. href=[%s] err: %w", collectors.TruncateURL(href), err)
+	// APINotFound falls through so handlePollError reports "API not found", matching the Rest collector.
+	// Keep the colon after "failed to fetch data" so Poller.truncateReason trims the reason label there.
+	return nil, fmt.Errorf("failed to fetch data: href=[%s] err: %w", collectors.TruncateURL(href), err)
 }
 
 func (r *RestPerf) InitSchedule() {

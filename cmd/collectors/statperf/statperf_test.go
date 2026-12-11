@@ -2,6 +2,7 @@ package statperf
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"github.com/netapp/harvest/v2/assert"
 	"github.com/netapp/harvest/v2/cmd/collectors"
@@ -11,6 +12,7 @@ import (
 	"github.com/netapp/harvest/v2/cmd/poller/plugin"
 	"github.com/netapp/harvest/v2/cmd/poller/plugin/aggregator"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/pkg/tree"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
@@ -231,6 +233,69 @@ func TestPollCounter(t *testing.T) {
 	assert.Nil(t, err)
 
 	assert.Equal(t, len(s.Prop.Metrics), len(s.perfProp.counterInfo))
+}
+
+func TestStatPerf_EmptyRecords(t *testing.T) {
+	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
+
+	err := s.pollCounter([]gjson.Result{}, 0)
+	assert.True(t, errors.Is(err, errs.ErrNoMetric))
+
+	_, err = s.pollInstance(s.Matrix[s.Object], []gjson.Result{}, nil, 0)
+	assert.True(t, errors.Is(err, errs.ErrNoInstance))
+}
+
+func TestInstanceErr(t *testing.T) {
+	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
+	tests := []struct {
+		name string
+		code int64
+		want error
+	}{
+		{name: "counter collection disabled", code: 8585360, want: errs.ErrObjectNotAvailable},
+		{name: "entry does not exist", code: 4, want: errs.ErrNoInstance},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := s.instanceErr(errs.NewRest().Code(tt.code).Build())
+			assert.True(t, errors.Is(err, tt.want))
+		})
+	}
+
+	t.Run("other code unchanged", func(t *testing.T) {
+		in := errs.NewRest().Code(999).Build()
+		assert.Equal(t, s.instanceErr(in), in)
+	})
+}
+
+func TestStatPerf_PollDataSkipsUntilInstancesLoad(t *testing.T) {
+	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
+
+	got, err := s.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
+// Instances are loaded but PollCounter has not succeeded, so there is no timestamp metric.
+// PollData skips instead of failing, so the counter task's error stays the reported status.
+func TestStatPerf_PollDataSkipsUntilCountersLoad(t *testing.T) {
+	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
+	s.instanceNames.Add("vol1")
+
+	got, err := s.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}
+
+func TestStatPerf_InstanceParseErrorKeepsInstanceNames(t *testing.T) {
+	s := newStatPerf("wafl_flexlog", "wafl_flexlog.yaml")
+	pollFlexlog(t, s)
+	before := s.instanceNames.Size()
+	assert.True(t, before > 0)
+
+	_, err := s.pollInstance(s.Matrix[s.Object], []gjson.Result{gjson.Parse(`"no header here"`)}, nil, 0)
+	assert.NotNil(t, err)
+	assert.Equal(t, s.instanceNames.Size(), before)
 }
 
 func getDataJSON(filePath string) ([]gjson.Result, error) {

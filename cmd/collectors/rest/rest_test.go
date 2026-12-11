@@ -700,29 +700,28 @@ func TestQuotas(t *testing.T) {
 // and fell through to the generic "failed to fetch data".
 func TestHandleError(t *testing.T) {
 	tests := []struct {
-		name           string
-		code           int64
-		wantRejected   bool
-		wantSentinel   error
-		wantGenericMsg bool
+		name         string
+		ontapErr     errs.OntapRestCode
+		wantSentinel error
 	}{
 		{
-			name:         "MetroCluster check in progress is rejected, not a fetch failure",
-			code:         2428841,
-			wantRejected: true,
+			name:         "MetroCluster check in progress stands by, not a fetch failure",
+			ontapErr:     errs.MetroClusterCheckInProgress,
 			wantSentinel: errs.ErrMetroClusterCheckInProgress,
 		},
 		{
-			name:         "MetroCluster not configured is rejected, not a fetch failure",
-			code:         2426405,
-			wantRejected: true,
+			name:         "MetroCluster not configured stands by, not a fetch failure",
+			ontapErr:     errs.MetroClusterNotConfigured,
 			wantSentinel: errs.ErrMetroClusterNotConfigured,
 		},
 		{
-			name:           "any other code is a generic fetch failure",
-			code:           8585320,
-			wantRejected:   false,
-			wantGenericMsg: true,
+			name:         "command not supported on this platform stands by, not a fetch failure",
+			ontapErr:     errs.NotSupportedOnPlatform,
+			wantSentinel: errs.ErrObjectNotAvailable,
+		},
+		{
+			name:     "any other code is a generic fetch failure",
+			ontapErr: errs.TableNotFound,
 		},
 	}
 
@@ -730,30 +729,27 @@ func TestHandleError(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			in := errs.NewRest().Error(errs.ErrAPIRequestRejected).Code(tc.code).Build()
+			in := errs.NewRest().StatusCode(400).Message(tc.ontapErr.Name).Code(tc.ontapErr.Code).Build()
 
 			got, err := r.handleError(in)
 
 			assert.Nil(t, got)
 			assert.NotNil(t, err)
 
-			if tc.wantRejected {
-				// ErrAPIRequestRejected is what the collector keys standby off.
-				assert.ErrorIs(t, err, errs.ErrAPIRequestRejected)
+			if tc.wantSentinel != nil {
 				assert.ErrorIs(t, err, tc.wantSentinel)
 				assert.False(t, strings.Contains(err.Error(), "failed to fetch data"))
-			}
-			if tc.wantGenericMsg {
+			} else {
 				assert.True(t, strings.Contains(err.Error(), "failed to fetch data"))
 				assert.False(t, errors.Is(err, errs.ErrMetroClusterCheckInProgress))
 				assert.False(t, errors.Is(err, errs.ErrMetroClusterNotConfigured))
+				assert.False(t, errors.Is(err, errs.ErrObjectNotAvailable))
 			}
 		})
 	}
 }
 
 // TestHandleErrorMissingAPIOrEntry covers GitHub issue #4559.
-// Unlike TestHandleError, the input is a plain ONTAP REST error that is not already wrapped in ErrAPIRequestRejected.
 func TestHandleErrorMissingAPIOrEntry(t *testing.T) {
 	r := &Rest{}
 
