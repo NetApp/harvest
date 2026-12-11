@@ -4585,6 +4585,98 @@
             }
           ],
           "type": "table"
+        },
+        {
+          "datasource": "${DS_PROMETHEUS}",
+          "description": "Configured TLS protocol versions and cipher suites reported by ONTAP. Unknown indicates a missing or empty value.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "auto",
+                "displayMode": "auto",
+                "filterable": true,
+                "inspect": false
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 51
+          },
+          "id": 233,
+          "links": [],
+          "options": {
+            "footer": {
+              "countRows": false,
+              "fields": "",
+              "reducer": [
+                "sum"
+              ],
+              "show": false
+            },
+            "showHeader": true
+          },
+          "pluginVersion": "8.1.8",
+          "targets": [
+            {
+              "exemplar": false,
+              "expr": "label_replace(\n  label_replace(\n    security_labels{cluster=~\"$Cluster\",datacenter=~\"$Datacenter\"},\n    \"tls_ciphers\",\n    \"Unknown\",\n    \"tls_ciphers\",\n    \"^$\"\n  ),\n  \"tls_versions\",\n  \"Unknown\",\n  \"tls_versions\",\n  \"^$\"\n)",
+              "format": "table",
+              "hide": false,
+              "instant": true,
+              "interval": "",
+              "legendFormat": "",
+              "refId": "A"
+            }
+          ],
+          "title": "TLS Configuration",
+          "transformations": [
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "datacenter",
+                    "cluster",
+                    "tls_versions",
+                    "tls_ciphers"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "cluster": 1,
+                  "datacenter": 0,
+                  "tls_ciphers": 3,
+                  "tls_versions": 2
+                },
+                "renameByName": {
+                  "cluster": "Cluster",
+                  "datacenter": "Datacenter",
+                  "tls_ciphers": "TLS Cipher Suites",
+                  "tls_versions": "TLS Protocols"
+                }
+              }
+            }
+          ],
+          "type": "table"
         }
       ],
       "title": "Cluster Compliance",
