@@ -11,8 +11,10 @@ counters:
     - ^^user-name                                 => user_name
     - ^^vserver                                   => svm
     - ^is-locked                                  => locked
+    - ^is-ns-switch-group                         => is_ns_switch_group
     - ^password-hash-algorithm                    => hash_algorithm
     - ^role-name                                  => role_name
+    - ^second-authentication-method               => second_authentication_method
 
 collect_only_labels: true
 
@@ -34,5 +36,7 @@ export_options:
     - user_name
   instance_labels:
     - hash_algorithm
+    - is_ns_switch_group
     - locked
     - role_name
+    - second_authentication_method

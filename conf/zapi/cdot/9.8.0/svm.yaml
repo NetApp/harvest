@@ -43,8 +43,17 @@ export_options:
   instance_labels:
     - anti_ransomware_state
     - audit_protocol_enabled
+    - cifs_ad_ldap_session_security
+    - cifs_ad_ldap_use_ldaps
+    - cifs_auth_style
+    - cifs_domain
+    - cifs_domain_workgroup
+    - cifs_is_aes_encryption_enabled
     - cifs_ntlm_enabled
+    - cifs_organizational_unit
     - cifs_protocol_enabled
+    - cifs_server
+    - cifs_use_start_tls_for_ad_ldap
     - ciphers
     - fpolicy_enabled
     - fpolicy_name

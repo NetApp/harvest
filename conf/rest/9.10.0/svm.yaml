@@ -26,9 +26,18 @@ endpoints:
   - query: api/protocols/cifs/services
     counters:
       - ^^svm.name                          => svm
+      - ^ad_domain.fqdn                     => cifs_domain
+      - ^ad_domain.organizational_unit      => cifs_organizational_unit
+      - ^auth_style                         => cifs_auth_style
+      - ^domain_workgroup                   => cifs_domain_workgroup
       - ^enabled                            => cifs_protocol_enabled
+      - ^name                               => cifs_server
+      - ^security.kdc_encryption            => cifs_is_aes_encryption_enabled
+      - ^security.session_security          => cifs_ad_ldap_session_security
       - ^security.smb_encryption            => smb_encryption_required
       - ^security.smb_signing               => smb_signing_required
+      - ^security.use_ldaps                 => cifs_ad_ldap_use_ldaps
+      - ^security.use_start_tls             => cifs_use_start_tls_for_ad_ldap
   - query: api/protocols/audit
     counters:
       - ^^svm.name                          => svm
@@ -69,8 +78,17 @@ export_options:
   instance_labels:
     - anti_ransomware_state
     - audit_protocol_enabled
+    - cifs_ad_ldap_session_security
+    - cifs_ad_ldap_use_ldaps
+    - cifs_auth_style
+    - cifs_domain
+    - cifs_domain_workgroup
+    - cifs_is_aes_encryption_enabled
     - cifs_ntlm_enabled
+    - cifs_organizational_unit
     - cifs_protocol_enabled
+    - cifs_server
+    - cifs_use_start_tls_for_ad_ldap
     - ciphers
     - fpolicy_enabled
     - fpolicy_name
@@ -91,4 +109,5 @@ export_options:
     - smb_signing_required
     - state
     - type
+
 

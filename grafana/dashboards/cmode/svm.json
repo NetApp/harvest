@@ -5404,6 +5404,107 @@
           ],
           "title": "Virus Scan Connections Active",
           "type": "timeseries"
+        },
+        {
+          "datasource": "${DS_PROMETHEUS}",
+          "description": "CIFS server and Active Directory details reported by ONTAP for each SVM with CIFS enabled. Unknown means the setting was not reported.\n\n`CIFS Server:` Name of the CIFS server.\n\n`Authentication Style:` Authentication method used by the CIFS server (domain or workgroup).\n\n`AD Domain:` Fully qualified domain name of the Active Directory domain.\n\n`Domain / Workgroup:` NetBIOS name of the domain or workgroup the CIFS server belongs to.\n\n`Organizational Unit:` Active Directory organizational unit where the CIFS server account is created.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "custom": {
+                "align": "left",
+                "displayMode": "auto",
+                "filterable": true
+              },
+              "mappings": [],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 80
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 46
+          },
+          "id": 632,
+          "options": {
+            "showHeader": true,
+            "sortBy": []
+          },
+          "pluginVersion": "8.1.8",
+          "targets": [
+            {
+              "exemplar": false,
+              "expr": "label_replace(\n  label_replace(\n    label_replace(\n      label_replace(\n        label_replace(\n          svm_labels{cifs_protocol_enabled=\"true\",cluster=~\"$Cluster\",datacenter=~\"$Datacenter\",svm=~\"$SVM\"},\n          \"cifs_server\",\n          \"Unknown\",\n          \"cifs_server\",\n          \"^$\"\n        ),\n        \"cifs_auth_style\",\n        \"Unknown\",\n        \"cifs_auth_style\",\n        \"^$\"\n      ),\n      \"cifs_domain\",\n      \"Unknown\",\n      \"cifs_domain\",\n      \"^$\"\n    ),\n    \"cifs_domain_workgroup\",\n    \"Unknown\",\n    \"cifs_domain_workgroup\",\n    \"^$\"\n  ),\n  \"cifs_organizational_unit\",\n  \"Unknown\",\n  \"cifs_organizational_unit\",\n  \"^$\"\n)",
+              "format": "table",
+              "instant": true,
+              "interval": "",
+              "legendFormat": "",
+              "refId": "A"
+            }
+          ],
+          "title": "CIFS Active Directory Details",
+          "transformations": [
+            {
+              "id": "filterFieldsByName",
+              "options": {
+                "include": {
+                  "names": [
+                    "datacenter",
+                    "cluster",
+                    "svm",
+                    "cifs_server",
+                    "cifs_auth_style",
+                    "cifs_domain",
+                    "cifs_domain_workgroup",
+                    "cifs_organizational_unit"
+                  ]
+                }
+              }
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {},
+                "indexByName": {
+                  "cifs_auth_style": 4,
+                  "cifs_domain": 5,
+                  "cifs_domain_workgroup": 6,
+                  "cifs_organizational_unit": 7,
+                  "cifs_server": 3,
+                  "cluster": 1,
+                  "datacenter": 0,
+                  "svm": 2
+                },
+                "renameByName": {
+                  "cifs_auth_style": "Authentication Style",
+                  "cifs_domain": "AD Domain",
+                  "cifs_domain_workgroup": "Domain / Workgroup",
+                  "cifs_organizational_unit": "Organizational Unit",
+                  "cifs_server": "CIFS Server",
+                  "cluster": "Cluster",
+                  "datacenter": "Datacenter",
+                  "svm": "SVM"
+                }
+              }
+            }
+          ],
+          "type": "table"
         }
       ],
       "title": "CIFS",
