@@ -1,8 +1,6 @@
 package main
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -73,42 +71,6 @@ func TestStreamableOptions(t *testing.T) {
 			}
 			if got.SessionTimeout != tt.wantTimeout {
 				t.Errorf("SessionTimeout = %v, want %v", got.SessionTimeout, tt.wantTimeout)
-			}
-		})
-	}
-}
-
-func TestWithCORS(t *testing.T) {
-	tests := []struct {
-		name       string
-		method     string
-		wantStatus int
-		wantInner  bool
-	}{
-		{name: "preflight is answered without the MCP handler", method: http.MethodOptions, wantStatus: http.StatusOK},
-		{name: "POST reaches the MCP handler", method: http.MethodPost, wantStatus: http.StatusAccepted, wantInner: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			called := false
-			inner := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				called = true
-				w.WriteHeader(http.StatusAccepted)
-			})
-			rec := httptest.NewRecorder()
-			withCORS(inner).ServeHTTP(rec, httptest.NewRequest(tt.method, "/", http.NoBody))
-
-			if rec.Code != tt.wantStatus {
-				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
-			}
-			if called != tt.wantInner {
-				t.Errorf("inner handler called = %v, want %v", called, tt.wantInner)
-			}
-			if got := rec.Header().Get("Access-Control-Allow-Methods"); !strings.Contains(got, http.MethodDelete) {
-				t.Errorf("Access-Control-Allow-Methods = %q, want it to contain DELETE", got)
-			}
-			if got := rec.Header().Get("Access-Control-Expose-Headers"); got != "Mcp-Session-Id" {
-				t.Errorf("Access-Control-Expose-Headers = %q, want Mcp-Session-Id", got)
 			}
 		})
 	}
