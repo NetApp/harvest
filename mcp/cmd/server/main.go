@@ -109,6 +109,12 @@ Transport Options:
   --http                        Enable HTTP transport (default: stdio)
   --port                        Port for HTTP transport (default: 8080)
   --host                        Host for HTTP transport (default: localhost)
+  --stateless                   Keep no MCP sessions (recommended behind proxies and gateways).
+                                GET (SSE stream) and DELETE requests return 405 in this mode
+  HARVEST_MCP_SESSION_TIMEOUT   Close HTTP sessions idle for this duration (default: 24h, 0 disables).
+                                Clients get 404 for an expired session and must re-initialize.
+                                Has no effect with --stateless, but invalid or negative values
+                                stop the server in both modes
 
 Prometheus Reload Control:
   HARVEST_TSDB_AUTO_RELOAD      Enable automatic reload after rule changes: true/false (default: true)
@@ -1175,9 +1181,10 @@ Use "harvest-mcp start" to start the MCP server.
 
 // Command-line flags
 var (
-	httpMode bool
-	httpPort int
-	httpHost string
+	httpMode  bool
+	httpPort  int
+	httpHost  string
+	stateless bool
 )
 
 func init() {
@@ -1185,6 +1192,7 @@ func init() {
 	startCmd.Flags().BoolVar(&httpMode, "http", false, "Enable HTTP transport mode (default: stdio)")
 	startCmd.Flags().IntVar(&httpPort, "port", 8080, "Port for HTTP transport (default: 8080)")
 	startCmd.Flags().StringVar(&httpHost, "host", "localhost", "Host for HTTP transport (default: localhost)")
+	startCmd.Flags().BoolVar(&stateless, "stateless", false, "Keep no MCP sessions for HTTP transport (recommended behind proxies and gateways). GET (SSE stream) and DELETE return 405")
 }
 
 // startCmd represents the start command
@@ -1331,6 +1339,36 @@ func runStdioServer(server *mcp.Server) {
 	}
 }
 
+const defaultSessionTimeout = 24 * time.Hour
+
+// sessionTimeout returns how long an HTTP session may stay idle before it is closed.
+// Clients and gateways that never DELETE their sessions would otherwise leak one per connect.
+func sessionTimeout() (time.Duration, error) {
+	s := os.Getenv("HARVEST_MCP_SESSION_TIMEOUT")
+	if s == "" {
+		return defaultSessionTimeout, nil
+	}
+	timeout, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("HARVEST_MCP_SESSION_TIMEOUT: %w", err)
+	}
+	if timeout < 0 {
+		return 0, fmt.Errorf("HARVEST_MCP_SESSION_TIMEOUT must be 0 (disabled) or positive, got %s", timeout)
+	}
+	return timeout, nil
+}
+
+func streamableOptions(stateless bool) (*mcp.StreamableHTTPOptions, error) {
+	timeout, err := sessionTimeout()
+	if err != nil {
+		return nil, err
+	}
+	if stateless {
+		return &mcp.StreamableHTTPOptions{Stateless: true}, nil
+	}
+	return &mcp.StreamableHTTPOptions{SessionTimeout: timeout}, nil
+}
+
 func runHTTPServer(server *mcp.Server) {
 	address := httpHost + ":" + strconv.Itoa(httpPort)
 	logger.Info("starting MCP server over HTTP transport",
@@ -1344,9 +1382,23 @@ func runHTTPServer(server *mcp.Server) {
 		_, _ = w.Write([]byte("OK"))
 	})
 
+	opts, err := streamableOptions(stateless)
+	if err != nil {
+		logger.Error("invalid session timeout", slog.Any("error", err))
+		os.Exit(1)
+	}
+	switch {
+	case opts.Stateless:
+		logger.Info("MCP server is running in stateless mode; no MCP sessions are kept")
+	case opts.SessionTimeout > 0:
+		logger.Info("idle MCP sessions will be closed", slog.Duration("session_timeout", opts.SessionTimeout))
+	default:
+		logger.Warn("session timeout is 0 (disabled); idle MCP sessions are never closed")
+	}
+
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
-	}, nil)
+	}, opts)
 
 	wrappedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Skip MCP handler for health endpoint

@@ -1,6 +1,80 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestSessionTimeout(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     string
+		want    time.Duration
+		wantErr string
+	}{
+		{name: "empty uses default", env: "", want: 24 * time.Hour},
+		{name: "valid duration", env: "5m", want: 5 * time.Minute},
+		{name: "zero disables", env: "0", want: 0},
+		{name: "invalid is rejected", env: "soon", wantErr: "invalid duration"},
+		{name: "negative is rejected", env: "-1m", wantErr: "must be 0 (disabled) or positive"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("HARVEST_MCP_SESSION_TIMEOUT", tt.env)
+			got, err := sessionTimeout()
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("sessionTimeout() error = %v, want it to contain %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("sessionTimeout() unexpected error: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("sessionTimeout() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestStreamableOptions(t *testing.T) {
+	tests := []struct {
+		name        string
+		stateless   bool
+		env         string
+		wantTimeout time.Duration
+		wantErr     bool
+	}{
+		{name: "stateful default timeout", env: "", wantTimeout: 24 * time.Hour},
+		{name: "stateful custom timeout", env: "10m", wantTimeout: 10 * time.Minute},
+		{name: "stateless has no timeout", stateless: true, env: "10m", wantTimeout: 0},
+		{name: "stateless still validates", stateless: true, env: "soon", wantErr: true},
+		{name: "stateful invalid fails", env: "-5m", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("HARVEST_MCP_SESSION_TIMEOUT", tt.env)
+			got, err := streamableOptions(tt.stateless)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("streamableOptions() expected an error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("streamableOptions() unexpected error: %v", err)
+			}
+			if got.Stateless != tt.stateless {
+				t.Errorf("Stateless = %v, want %v", got.Stateless, tt.stateless)
+			}
+			if got.SessionTimeout != tt.wantTimeout {
+				t.Errorf("SessionTimeout = %v, want %v", got.SessionTimeout, tt.wantTimeout)
+			}
+		})
+	}
+}
 
 func TestInjectLabelSelector(t *testing.T) {
 	tests := []struct {
