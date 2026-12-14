@@ -265,14 +265,14 @@ func (c *CmPerf) PollData() (map[string]*matrix.Matrix, error) {
 	timestamp := c.Matrix[c.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
 		// PollCounter creates the timestamp metric. Skip until it has run.
-		c.Logger.Debug("skip data poll, counters not loaded yet")
+		c.Logger.Warn("skip data poll, counters not loaded yet")
 		return nil, nil
 	}
 
 	// Workload instances come from PollInstance; skip until it loads them so data does not stand by.
 	isWorkload := isWorkloadObject(c.Prop.Query)
 	if isWorkload && len(c.Matrix[c.Object].GetInstances()) == 0 {
-		c.Logger.Debug("skip data poll, instances not loaded yet")
+		c.Logger.Warn("skip data poll, instances not loaded yet")
 		return nil, nil
 	}
 

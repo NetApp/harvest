@@ -688,7 +688,7 @@ func (e *Ems) PollData() (map[string]*matrix.Matrix, error) {
 
 	// Polling without event names would advance lastFilterTime past uncollected events.
 	if !e.instancesLoaded {
-		e.Logger.Debug("skip data poll, event catalog not loaded yet")
+		e.Logger.Warn("skip data poll, event catalog not loaded yet")
 		return nil, nil
 	}
 
