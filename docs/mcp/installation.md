@@ -48,7 +48,7 @@ docker run -d \
 
 If you only want to bind to localhost, omit the `--host` option.
 
-`--stateless` keeps no per-client MCP sessions and is recommended. In this mode, GET (SSE stream) and DELETE requests return `405 Method Not Allowed`; MCP clients handle this. Omit it only if you need stateful sessions; idle sessions are then closed after `HARVEST_MCP_SESSION_TIMEOUT` (default 24h, `0` disables), and a client using an expired session gets `404` and starts a new one. An invalid or negative `HARVEST_MCP_SESSION_TIMEOUT` stops the server at startup, even with `--stateless`.
+`--stateless` keeps no per-client MCP sessions and is recommended. In this mode, GET (SSE stream) and DELETE requests return `405 Method Not Allowed`; MCP clients handle this. Omit it only if you need stateful sessions; idle sessions are then closed after `HARVEST_MCP_SESSION_TIMEOUT` (default 24h, `0` disables), and a client using an expired session gets `404` and should start a new one; some clients (for example the Go MCP SDK) report an error instead, so the user has to reconnect. An invalid or negative `HARVEST_MCP_SESSION_TIMEOUT` stops the server at startup, even with `--stateless`.
 
 Then configure your mcp.json:
 

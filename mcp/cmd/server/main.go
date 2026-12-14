@@ -1238,6 +1238,15 @@ func runMcpServer(_ *cobra.Command, _ []string) {
 		slog.Bool("username_set", tsdbConfig.Auth.Username != ""),
 		slog.Bool("password_set", tsdbConfig.Auth.Password != ""))
 
+	var opts *mcp.StreamableHTTPOptions
+	if httpMode {
+		var err error
+		if opts, err = streamableOptions(stateless); err != nil {
+			logger.Error("invalid session timeout", slog.Any("error", err))
+			os.Exit(1)
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if err := validateTSDBConnection(ctx, tsdbConfig); err != nil {
@@ -1251,7 +1260,7 @@ func runMcpServer(_ *cobra.Command, _ []string) {
 	server := createMCPServer()
 
 	if httpMode {
-		runHTTPServer(server)
+		runHTTPServer(server, opts)
 	} else {
 		runStdioServer(server)
 	}
@@ -1369,7 +1378,22 @@ func streamableOptions(stateless bool) (*mcp.StreamableHTTPOptions, error) {
 	return &mcp.StreamableHTTPOptions{SessionTimeout: timeout}, nil
 }
 
-func runHTTPServer(server *mcp.Server) {
+// withCORS lets browser clients end their session (DELETE) and read its ID.
+func withCORS(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Mcp-Protocol-Version, Mcp-Session-Id")
+		w.Header().Set("Access-Control-Expose-Headers", "Mcp-Session-Id")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+func runHTTPServer(server *mcp.Server, opts *mcp.StreamableHTTPOptions) {
 	address := httpHost + ":" + strconv.Itoa(httpPort)
 	logger.Info("starting MCP server over HTTP transport",
 		slog.String("address", address),
@@ -1382,11 +1406,6 @@ func runHTTPServer(server *mcp.Server) {
 		_, _ = w.Write([]byte("OK"))
 	})
 
-	opts, err := streamableOptions(stateless)
-	if err != nil {
-		logger.Error("invalid session timeout", slog.Any("error", err))
-		os.Exit(1)
-	}
 	switch {
 	case opts.Stateless:
 		logger.Info("MCP server is running in stateless mode; no MCP sessions are kept")
@@ -1399,6 +1418,7 @@ func runHTTPServer(server *mcp.Server) {
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
 	}, opts)
+	corsHandler := withCORS(handler)
 
 	wrappedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Skip MCP handler for health endpoint
@@ -1407,16 +1427,7 @@ func runHTTPServer(server *mcp.Server) {
 			return
 		}
 
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Mcp-Protocol-Version, Mcp-Session-Id")
-
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-
-		handler.ServeHTTP(w, r)
+		corsHandler.ServeHTTP(w, r)
 	})
 
 	logger.Info("MCP server endpoint available", slog.String("url", "http://"+address))
