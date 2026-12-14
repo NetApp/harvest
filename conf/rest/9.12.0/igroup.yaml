@@ -20,6 +20,6 @@ export_options:
     - svm
   instance_labels:
     - connection_state
+    - initiator
     - os_type
     - protocol
-    - initiator

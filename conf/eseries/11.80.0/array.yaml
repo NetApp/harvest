@@ -34,9 +34,9 @@ export_options:
     - chassis_serial
     - firmware_version
     - ip_addresses
-    - model
     - management_ip1
     - management_ip2
+    - model
     - name
     - nvsram_version
     - password_status

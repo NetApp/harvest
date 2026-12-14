@@ -14,5 +14,5 @@ export_options:
   instance_keys:
     - host_id
   instance_labels:
-    - host_cluster
     - host
+    - host_cluster
