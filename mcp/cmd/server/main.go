@@ -1385,12 +1385,6 @@ func runHTTPServer(server *mcp.Server, opts *mcp.StreamableHTTPOptions) {
 		slog.String("host", httpHost),
 		slog.Int("port", httpPort))
 
-	// Health check endpoint
-	http.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("OK"))
-	})
-
 	switch {
 	case opts.Stateless:
 		logger.Info("MCP server is running in stateless mode; no MCP sessions are kept")
@@ -1400,35 +1394,12 @@ func runHTTPServer(server *mcp.Server, opts *mcp.StreamableHTTPOptions) {
 		logger.Warn("session timeout is 0 (disabled); idle MCP sessions are never closed")
 	}
 
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		return server
-	}, opts)
-
-	wrappedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Skip MCP handler for health endpoint
-		if r.URL.Path == "/health" {
-			http.DefaultServeMux.ServeHTTP(w, r)
-			return
-		}
-
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Mcp-Protocol-Version, Mcp-Session-Id")
-
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-
-		handler.ServeHTTP(w, r)
-	})
-
 	logger.Info("MCP server endpoint available", slog.String("url", "http://"+address))
 	logger.Info("Server ready to accept connections")
 
 	httpServer := &http.Server{
 		Addr:              address,
-		Handler:           newHTTPHandler(server, nil),
+		Handler:           newHTTPHandler(server, opts),
 		ReadHeaderTimeout: 60 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
