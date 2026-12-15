@@ -43,12 +43,10 @@ docker run -d \
   -p 8082:8082 \
   --env HARVEST_TSDB_URL=http://your-prometheus:9090 \
   ghcr.io/netapp/harvest-mcp:latest \
-  start --http --port 8082 --host 0.0.0.0 --stateless
+  start --http --port 8082 --host 0.0.0.0
 ```
 
 If you only want to bind to localhost, omit the `--host` option.
-
-`--stateless` keeps no per-client MCP sessions and is recommended. In this mode, GET (SSE stream) and DELETE requests return `405 Method Not Allowed`; MCP clients handle this. Omit it only if you need stateful sessions; idle sessions are then closed after `HARVEST_MCP_SESSION_TIMEOUT` (default 24h, `0` disables), and a client using an expired session gets `404` and should start a new one; some clients (for example the Go MCP SDK) report an error instead, so the user has to reconnect. An invalid or negative `HARVEST_MCP_SESSION_TIMEOUT` stops the server at startup, even with `--stateless`.
 
 Then configure your mcp.json:
 
@@ -163,7 +161,7 @@ For HTTP mode, start the server first:
 
 ```bash
 # Start the server
-HARVEST_TSDB_URL=http://your-prometheus:9090 /path/to/harvest-mcp/bin/harvest-mcp start --http --port 8082 --stateless
+HARVEST_TSDB_URL=http://your-prometheus:9090 /path/to/harvest-mcp/bin/harvest-mcp start --http --port 8082
 ```
 
 Then configure your mcp.json:
@@ -197,6 +195,12 @@ docker run --rm ghcr.io/netapp/harvest-mcp:latest start --help
 ```
 
 This displays all available environment variables with descriptions, authentication options, and advanced settings.
+
+### Sessions (HTTP mode)
+
+The HTTP server keeps no per-client sessions by default. This works with MCP clients and behind proxies or gateways.
+If your MCP client needs sessions, start the server with `--stateless=false`. Idle sessions are then closed after 24 hours;
+set `HARVEST_MCP_SESSION_TIMEOUT` to change this, for example `1h`, or `0` to never close them.
 
 ### Scoping to Harvest Metrics (Multi-source TSDB)
 

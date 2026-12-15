@@ -6,6 +6,33 @@ import (
 	"time"
 )
 
+func TestStatelessFlag(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want bool
+	}{
+		{name: "default is stateless", args: nil, want: true},
+		{name: "explicit flag", args: []string{"--stateless"}, want: true},
+		{name: "stateful opt-in", args: []string{"--stateless=false"}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			flag := startCmd.Flags().Lookup("stateless")
+			t.Cleanup(func() {
+				_ = flag.Value.Set(flag.DefValue)
+				flag.Changed = false
+			})
+			if err := startCmd.Flags().Parse(tt.args); err != nil {
+				t.Fatalf("Parse(%v) error: %v", tt.args, err)
+			}
+			if stateless != tt.want {
+				t.Errorf("stateless = %v, want %v", stateless, tt.want)
+			}
+		})
+	}
+}
+
 func TestSessionTimeout(t *testing.T) {
 	tests := []struct {
 		name    string
