@@ -1385,12 +1385,6 @@ func runHTTPServer(server *mcp.Server, opts *mcp.StreamableHTTPOptions) {
 		slog.String("host", httpHost),
 		slog.Int("port", httpPort))
 
-	// Health check endpoint
-	http.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("OK"))
-	})
-
 	switch {
 	case opts.Stateless:
 		logger.Info("MCP server is running in stateless mode; no MCP sessions are kept")
@@ -1400,35 +1394,12 @@ func runHTTPServer(server *mcp.Server, opts *mcp.StreamableHTTPOptions) {
 		logger.Warn("session timeout is 0 (disabled); idle MCP sessions are never closed")
 	}
 
-	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
-		return server
-	}, opts)
-
-	wrappedHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Skip MCP handler for health endpoint
-		if r.URL.Path == "/health" {
-			http.DefaultServeMux.ServeHTTP(w, r)
-			return
-		}
-
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Mcp-Protocol-Version, Mcp-Session-Id")
-
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-
-		handler.ServeHTTP(w, r)
-	})
-
 	logger.Info("MCP server endpoint available", slog.String("url", "http://"+address))
 	logger.Info("Server ready to accept connections")
 
 	httpServer := &http.Server{
 		Addr:              address,
-		Handler:           wrappedHandler,
+		Handler:           newHTTPHandler(server, opts),
 		ReadHeaderTimeout: 60 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
@@ -1438,6 +1409,52 @@ func runHTTPServer(server *mcp.Server, opts *mcp.StreamableHTTPOptions) {
 		os.Exit(1)
 	}
 	logger.Info("mcp server shutdown gracefully")
+}
+
+// newHTTPHandler routes /health and the MCP endpoint, which serves every
+// other path, and rejects cross-origin browser requests to both. opts are
+// passed to the MCP handler unchanged; nil uses the SDK defaults.
+func newHTTPHandler(server *mcp.Server, opts *mcp.StreamableHTTPOptions) http.Handler {
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+		return server
+	}, opts)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", health)
+	mux.Handle("/", mcpHandler)
+	return crossOriginProtection().Handler(mux)
+}
+
+// health answers GET and HEAD. It checks the method itself because a
+// "GET /health" pattern would send other methods to the MCP handler at "/".
+func health(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write([]byte("OK"))
+}
+
+// crossOriginProtection rejects cross-origin requests from browsers. Without
+// it, any web page the user opens could POST to this server, for example to
+// localhost, and call tools that query metrics or change alert rules. MCP
+// clients are not browsers: they send neither Sec-Fetch-Site nor Origin, so
+// they are unaffected. GET, HEAD, and OPTIONS are always allowed; none of them
+// changes state here.
+func crossOriginProtection() *http.CrossOriginProtection {
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		logger.Warn("rejected cross-origin browser request",
+			slog.String("method", r.Method),
+			slog.String("origin", r.Header.Get("Origin")),
+			slog.String("sec_fetch_site", r.Header.Get("Sec-Fetch-Site")),
+			slog.String("remote_addr", r.RemoteAddr))
+		http.Error(w, "Forbidden: cross-origin requests are not allowed", http.StatusForbidden)
+	}))
+	return protection
 }
 
 func GetMetricDescription(_ context.Context, _ *mcp.CallToolRequest, params mcptypes.GetMetricDescriptionRequest) (*mcp.CallToolResult, any, error) {
