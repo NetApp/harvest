@@ -310,9 +310,10 @@ pipeline {
                     currentStage = 'Run Tests'
                     dockerBuild = "${BUILD_URL}/artifact/docker_harvest.tar"
                     dockerBuildFips = "${BUILD_URL}/artifact/docker_harvest_fips.tar"
+                    dockerMcpBuild = "${BUILD_URL}/artifact/docker_harvest_mcp.tar"
                     nativeBuild = "${BUILD_URL}/artifact/harvest-${VERSION}-${RELEASE}_linux_amd64.tar.gz"
                     rpmBuild    = "${BUILD_URL}/artifact/harvest-${VERSION}-${RELEASE}.x86_64.rpm"
-                    build job: 'harvest2_0/smoke', parameters: [string(name: 'VERSION', value: "${VERSION}"), string(name: 'BRANCH', value: "${BRANCH}"), string(name: 'NATIVE', value: "${nativeBuild}"),  string(name: 'RPM', value: "${rpmBuild}"), string(name: 'DOCKER', value: "${dockerBuild}"), string(name: 'DOCKER_FIPS', value: "${dockerBuildFips}")]
+                    build job: 'harvest2_0/smoke', parameters: [string(name: 'VERSION', value: "${VERSION}"), string(name: 'BRANCH', value: "${BRANCH}"), string(name: 'NATIVE', value: "${nativeBuild}"),  string(name: 'RPM', value: "${rpmBuild}"), string(name: 'DOCKER', value: "${dockerBuild}"), string(name: 'DOCKER_FIPS', value: "${dockerBuildFips}"), string(name: 'DOCKER_MCP', value: "${dockerMcpBuild}")]
                 }
             }
         }

@@ -13,6 +13,7 @@ pipeline {
         string(name: 'BRANCH',  defaultValue: 'main', description: '[Optional] Branch name to clone. Default (main) ')
         string(name: 'DOCKER',  defaultValue: '', description: 'http url of docker tar build or docker image')
         string(name: 'DOCKER_FIPS',  defaultValue: '', description: 'http url of fips complaint docker tar build or docker image')
+        string(name: 'DOCKER_MCP',  defaultValue: '', description: 'http url of harvest-mcp docker tar')
         string(name: 'RPM',     defaultValue: '', description: 'http url of rpm file')
         string(name: 'NATIVE',  defaultValue: '', description: 'http url of native tar file')
     }
@@ -182,6 +183,32 @@ pipeline {
                                 sleep 1m
                                 INSTALL_DOCKER=1 bash $WORKSPACE/harvest/integration/test/test.sh
                                 '''
+                            }
+                        }
+                        stage('MCP Smoke Test') {
+                            when {
+                                expression { return params.DOCKER_MCP?.trim() as boolean }
+                            }
+                            steps {
+                                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                                    sh '''
+                                    curl -O $DOCKER_MCP && docker load -i docker_harvest_mcp.tar
+                                    docker run -d --name harvest-mcp --network host \
+                                      -e HARVEST_TSDB_URL=http://localhost:9090 \
+                                      ghcr.io/netapp/harvest-mcp:latest start --http --port 8082
+                                    curl -fsS --retry 20 --retry-delay 3 --retry-connrefused http://localhost:8082/health
+                                    MCP_SMOKE=1 MCP_SMOKE_ENV_FILE=/home/ontapmcpfiles/.ontap-mcp.env bash $WORKSPACE/harvest/integration/test/test.sh
+                                    '''
+                                }
+                            }
+                            post {
+                                always {
+                                    sh '''
+                                    docker logs harvest-mcp > mcp_logs.txt 2>&1 || true
+                                    docker rm --force harvest-mcp || true
+                                    '''
+                                    archiveArtifacts artifacts: "mcp_logs.txt", fingerprint: true, allowEmptyArchive: true
+                                }
                             }
                         }
                         stage('Running Test') {
