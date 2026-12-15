@@ -488,6 +488,8 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 		}
 
 		response, rd, pd, err := z.Client.InvokeWithTimers(z.testFilePath, headers)
+		apiT += rd
+		parseT += pd
 
 		if err != nil {
 			if errors.Is(err, errs.ErrNoInstance) {
@@ -522,8 +524,6 @@ func (z *ZapiPerf) PollData() (map[string]*matrix.Matrix, error) {
 			return nil, err
 		}
 
-		apiT += rd
-		parseT += pd
 		batchCount++
 
 		// fetch instances
@@ -1012,15 +1012,14 @@ func (z *ZapiPerf) getParentOpsCounters(data *matrix.Matrix, keyAttr string) (ti
 		}
 
 		response, rt, pt, err := z.Client.InvokeWithTimers("")
+		apiT += rt
+		parseT += pt
 		if err != nil {
 			if errors.Is(err, errs.ErrNoInstance) {
 				continue
 			}
 			return apiT, parseT, err
 		}
-
-		apiT += rt
-		parseT += pt
 
 		// fetch instances
 		instances := response.GetChildS("instances")

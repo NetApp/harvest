@@ -351,6 +351,12 @@ func (ep *EseriesPerf) PollData() (map[string]*matrix.Matrix, error) {
 		parseTime   time.Duration
 	)
 
+	if ep.GetArray() == "" {
+		// Array is discovered by PollCounter.
+		ep.Logger.Warn("skip data poll, array not discovered yet")
+		return nil, nil
+	}
+
 	ep.Client.Metadata.Reset()
 
 	ep.pollDataCalls++

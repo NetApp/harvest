@@ -972,3 +972,12 @@ func TestEseriesPerf_QueueDepthTotal_NotExported(t *testing.T) {
 	}
 	assert.False(t, qdt.IsExportable())
 }
+
+// PollData skips until PollCounter discovers the array.
+func TestPollDataSkipsUntilArrayDiscovered(t *testing.T) {
+	ep := newEseriesPerf("Controller", "controller.yaml")
+
+	got, err := ep.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}

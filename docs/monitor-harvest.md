@@ -61,17 +61,18 @@ metadata_component_status{name="Zapi", reason="no instances",target="SnapMirror"
 
 The `metadata_component_status` value and the `reason` label together tell you what the collector is doing:
 
-- `0` (running): the last poll succeeded.
+- `0` (running): no failure is currently reported.
 - `1` (standby): Harvest paused the collector and will retry later. Usually no action is needed. Examples:
   - `reason="no instances"`: the object exists, but there are no instances to collect.
   - `reason="object not available on cluster"`: the object is not used or not available on this cluster, for example FCVI without MetroCluster FC, a counter table or ZAPI this ONTAP version doesn't have, or FRU on a platform that doesn't support it, such as a vsim.
   - `reason="API not found"`: the REST API doesn't exist on this ONTAP version, for example a template for a newer release.
   - `reason="MetroCluster is not configured in cluster"`: MetroCluster is not set up on this cluster.
+  - `reason="connection error"`: the cluster is unreachable. Harvest retries with backoff. Action may be needed if it persists, for example check the network or the poller's address.
   - A misspelled `query` in a custom template also shows one of these reasons, and then action is needed. A misspelled ZAPI name in a Zapi template, object name in a ZapiPerf template, or counter table in a RestPerf template shows `object not available on cluster`. A misspelled REST API path in a Rest template shows `API not found`. If you wrote or changed the template, check its `query` and the poller log for ONTAP's message.
-- `2` (failed): action is needed, or the poll failed for an unexpected reason. Examples:
-  - `reason="auth failed"`: the credentials for this poller were rejected.
-  - `reason="Permission denied"`: the ONTAP role for this poller doesn't have the required privilege.
-  - `reason="API request rejected"`: ONTAP rejected the request for a reason Harvest doesn't recognize. Check the poller log for ONTAP's message.
+- `2` (failed): action is needed, or the poll failed for an unexpected reason. The status stays failed until the task that failed succeeds. Examples:
+  - `reason="auth failed"`: the credentials for this poller were rejected. Retried every 5 minutes.
+  - `reason="Permission denied"`: the ONTAP role for this poller doesn't have the required privilege. Retried hourly.
+  - `reason="API request rejected"`: ONTAP rejected the request for a reason Harvest doesn't recognize. Check the poller log for ONTAP's message. Retried within 5 minutes, like other unexpected errors.
 
 The log files for the poller show a similar story. The poller starts with 22 collectors, but drops to 19 after three of the collectors go to standby because there are no instances to collect. 
 

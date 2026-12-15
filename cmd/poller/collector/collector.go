@@ -670,7 +670,7 @@ func (c *AbstractCollector) handlePollError(task *schedule.Task, err error, task
 	// no metrics available
 	case errors.Is(err, errs.ErrNoMetric):
 		c.SetStatus(1, errs.ErrNoMetric.Error())
-		c.Schedule.SetStandByModeMax(task, 1*time.Hour)
+		standByHourly(c.Schedule, task)
 		c.Logger.Info(
 			"no metrics of object on system, entering standby mode",
 			slog.String("task", task.Name),

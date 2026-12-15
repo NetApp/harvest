@@ -245,6 +245,16 @@ func TestStatPerf_EmptyRecords(t *testing.T) {
 	assert.True(t, errors.Is(err, errs.ErrNoInstance))
 }
 
+func TestCounterErr(t *testing.T) {
+	err := counterErr(errs.NewRest().Code(8585320).Build())
+	assert.True(t, errors.Is(err, errs.ErrObjectNotAvailable))
+
+	for _, code := range []int64{4, 999} {
+		in := errs.NewRest().Code(code).Build()
+		assert.Equal(t, counterErr(in), in)
+	}
+}
+
 func TestInstanceErr(t *testing.T) {
 	s := newStatPerf("flexcache_per_volume", "flexcache.yaml")
 	tests := []struct {

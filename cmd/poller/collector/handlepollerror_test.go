@@ -97,6 +97,7 @@ func TestFailedTaskStatus(t *testing.T) {
 		c, task := newPollErrorCollector(t)
 		c.taskSucceeded(task)
 		assert.Equal(t, c.Status, uint8(0))
+		assert.Equal(t, c.Message, "")
 	})
 }
 
@@ -131,9 +132,20 @@ func TestFailedTaskRetry(t *testing.T) {
 	// A standby error after a retry stands by for the normal interval.
 	counter.Start()
 	c.handlePollError(counter, pollErr, time.Second, 1)
-	c.handlePollError(counter, errs.New(errs.ErrNoMetric, "no counters"), time.Second, 1)
+	c.handlePollError(counter, errs.New(errs.ErrMetroClusterNotConfigured, "not configured"), time.Second, 1)
 	assert.True(t, c.Schedule.IsStandBy())
 	assert.Equal(t, counter.GetInterval(), 24*time.Hour)
+}
+
+// ErrNoMetric on the 24h counter task stands by for 1h.
+func TestNoMetricOnCounterStandsByHourly(t *testing.T) {
+	c := newMultiTaskCollector(t)
+	counter := c.Schedule.GetTask("counter")
+
+	c.handlePollError(counter, errs.New(errs.ErrNoMetric, "no counters"), time.Second, 1)
+	assert.True(t, c.Schedule.IsStandBy())
+	assert.Equal(t, counter.GetInterval(), time.Hour)
+	assert.Equal(t, c.Status, uint8(1))
 }
 
 // An unknown error during a standby keeps the standby and retries in 5 minutes instead of the standby interval.
@@ -255,7 +267,7 @@ func TestHandlePollErrorStatus(t *testing.T) {
 			wantInterval: time.Hour,
 		},
 		{
-			name:         "ZAPI errno 61110 stands by as no instances",
+			name:         "no instances stands by for 5 minutes",
 			err:          errs.New(errs.ErrNoInstance, "For nfsv3 object, no instances were found to match the given query.", errs.WithErrorNum(errs.ZAPINoInstances)),
 			wantStatus:   1,
 			wantMessage:  errs.ErrNoInstance.Error(),

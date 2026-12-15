@@ -390,7 +390,7 @@ func (s *StatPerf) PollCounter() (map[string]*matrix.Matrix, error) {
 
 	records, err = rest.FetchPost(s.Client, &s.RequestMetadata, "api/private/cli", cliCommand)
 	if err != nil {
-		return nil, err
+		return nil, counterErr(err)
 	}
 
 	err = s.pollCounter(records, time.Since(apiT))
@@ -1166,6 +1166,14 @@ func (s *StatPerf) LoadPlugin(kind string, abc *plugin.AbstractPlugin) plugin.Pl
 		s.Logger.Info("no StatPerf plugin found for %s", slog.String("kind", kind))
 	}
 	return nil
+}
+
+// counterErr maps 8585320 (object not on this ONTAP version) to object not available.
+func counterErr(err error) error {
+	if errs.IsRestErr(err, errs.TableNotFound) {
+		return errs.New(errs.ErrObjectNotAvailable, err.Error())
+	}
+	return err
 }
 
 // instanceErr maps instance-poll errors that mean the object has nothing to collect on this cluster.

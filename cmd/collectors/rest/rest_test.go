@@ -798,6 +798,7 @@ func newRestWithServer(t *testing.T, ontapErr errs.OntapRestCode) *Rest {
 	client, err := rest.New(poller, 5*time.Second, auth.NewCredentials(poller, slog.New(slog.DiscardHandler)))
 	assert.Nil(t, err)
 	r.Client = client
+	r.Prop.Href = "api/security/authentication/cluster/ad-proxy"
 
 	_, err = r.Matrix[r.Object].NewInstance("svm1")
 	assert.Nil(t, err)
@@ -1473,4 +1474,14 @@ func TestSecurityTLSLabels(t *testing.T) {
 			}
 		})
 	}
+}
+
+// PollData skips until PollCounter builds the href.
+func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	r := newRest("Volume", "volume.yaml", "testdata/conf")
+	r.Prop.Href = ""
+
+	got, err := r.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
 }

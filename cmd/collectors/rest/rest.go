@@ -425,6 +425,11 @@ func (r *Rest) PollData() (map[string]*matrix.Matrix, error) {
 		apiD, parseD time.Duration
 		metricCount  uint64
 	)
+	if r.Prop.Href == "" {
+		// Href is built by PollCounter.
+		r.Logger.Warn("skip data poll, counters not loaded yet")
+		return nil, nil
+	}
 	r.Matrix[r.Object].Reset()
 	r.RequestMetadata.Reset()
 
