@@ -25,6 +25,8 @@ import (
 const (
 	mcpSmokeDefaultModel = "gpt-4.1"
 	mcpSmokeMaxIter      = 5
+	mcpSmokeDataWait     = 4 * time.Minute
+	mcpSmokeDataPoll     = 10 * time.Second
 )
 
 var mcpSmokePrompts = []string{
@@ -34,7 +36,7 @@ var mcpSmokePrompts = []string{
 func TestMCPSmoke(t *testing.T) {
 	cmds.SkipIfMissing(t, cmds.MCPSmoke)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
 	mcpURL := cmp.Or(os.Getenv("MCP_URL"), "http://localhost:8082")
@@ -74,30 +76,13 @@ func testMCPProtocol(ctx context.Context, t *testing.T, session *mcp.ClientSessi
 		}
 	}
 
-	// metrics_query must return the same value as Prometheus.
-	const query = "count(cluster_new_status)"
-	text := callToolOK(ctx, t, session, "metrics_query", map[string]any{"query": query})
-	var resp struct {
-		Status string         `json:"status"`
-		Data   promVectorData `json:"data"`
-	}
-	if err := json.Unmarshal([]byte(text), &resp); err != nil {
-		t.Fatalf("decode metrics_query result: %v; result: %s", err, truncate(text))
-	}
-	if resp.Status != "success" {
-		t.Fatalf("metrics_query status = %q, want success", resp.Status)
-	}
-	if len(resp.Data.Result) == 0 {
-		t.Fatal("metrics_query returned no series for cluster_new_status; Harvest data is not reaching Prometheus")
-	}
-	var direct promVectorData
-	promGet(ctx, t, "/api/v1/query", url.Values{"query": {query}}, &direct)
-	if got, want := resp.Data.values(), direct.values(); !slices.Equal(got, want) {
-		t.Fatalf("metrics_query %s returned %v, Prometheus returned %v", query, got, want)
-	}
+	waitForClusterStatus(ctx, t)
 
-	// list_label_values must return the same clusters as Prometheus.
-	text = callToolOK(ctx, t, session, "list_label_values", map[string]any{"label": "cluster"})
+	compareCount(ctx, t, session, "count(cluster_new_status)")
+
+	// The label values endpoint without a time range still lists clusters whose series just went stale,
+	// so a poller restart can't change this comparison.
+	text := callToolOK(ctx, t, session, "list_label_values", map[string]any{"label": "cluster"})
 	var labels struct {
 		Status string `json:"status"`
 		Data   struct {
@@ -157,10 +142,95 @@ func callToolOK(ctx context.Context, t *testing.T, session *mcp.ClientSession, n
 	return text
 }
 
+// compareCount fails only when Prometheus held still and harvest-mcp still disagreed,
+// so pollers restarting mid-check can't look like an MCP bug.
+func compareCount(ctx context.Context, t *testing.T, session *mcp.ClientSession, query string) {
+	t.Helper()
+	const attempts = 3
+	for i := range attempts {
+		var before, after promVectorData
+		promGet(ctx, t, "/api/v1/query", url.Values{"query": {query}}, &before)
+		got := mcpVectorValues(ctx, t, session, query)
+		promGet(ctx, t, "/api/v1/query", url.Values{"query": {query}}, &after)
+
+		if want := before.values(); slices.Equal(want, after.values()) {
+			if len(want) == 0 {
+				t.Fatalf("Prometheus returned no series for %s; Harvest data is not reaching Prometheus", query)
+			}
+			if !slices.Equal(got, want) {
+				t.Fatalf("metrics_query %s returned %v, Prometheus returned %v", query, got, want)
+			}
+			return
+		}
+		slog.Info("Prometheus changed during comparison",
+			slog.Any("before", before.values()), slog.Any("after", after.values()),
+			slog.Int("attempt", i+1), slog.Int("of", attempts))
+		if i < attempts-1 {
+			sleepCtx(ctx, t, mcpSmokeDataPoll)
+		}
+	}
+	t.Fatalf("Prometheus kept changing during %s comparison; pollers may still be restarting", query)
+}
+
+// mcpVectorValues runs query through metrics_query and returns its sorted sample values.
+func mcpVectorValues(ctx context.Context, t *testing.T, session *mcp.ClientSession, query string) []string {
+	t.Helper()
+	text := callToolOK(ctx, t, session, "metrics_query", map[string]any{"query": query})
+	var resp struct {
+		Status string         `json:"status"`
+		Data   promVectorData `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(text), &resp); err != nil {
+		t.Fatalf("decode metrics_query result: %v; result: %s", err, truncate(text))
+	}
+	if resp.Status != "success" {
+		t.Fatalf("metrics_query status = %q, want success", resp.Status)
+	}
+	return resp.Data.values()
+}
+
+// waitForClusterStatus waits until Prometheus has cluster_new_status data. The Install Docker stage
+// restarts every poller just before this test runs, so the series can be stale until they poll again.
+func waitForClusterStatus(ctx context.Context, t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(mcpSmokeDataWait)
+	for {
+		var data promVectorData
+		err := promQuery(ctx, "/api/v1/query", url.Values{"query": {"count(cluster_new_status)"}}, &data)
+		switch {
+		case err != nil:
+			slog.Info("waiting for Prometheus", slog.Any("err", err))
+		case len(data.Result) == 0:
+			slog.Info("waiting for cluster_new_status in Prometheus")
+		default:
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no cluster_new_status in Prometheus after %s; pollers may still be restarting", mcpSmokeDataWait)
+		}
+		sleepCtx(ctx, t, mcpSmokeDataPoll)
+	}
+}
+
+func sleepCtx(ctx context.Context, t *testing.T, d time.Duration) {
+	t.Helper()
+	select {
+	case <-ctx.Done():
+		t.Fatalf("waiting for Prometheus data: %v", ctx.Err())
+	case <-time.After(d):
+	}
+}
+
 // promGet queries Prometheus directly and decodes the data section of a successful response into out.
 // Failures name the direct query so they aren't mistaken for harvest-mcp problems.
 func promGet(ctx context.Context, t *testing.T, path string, params url.Values, out any) {
 	t.Helper()
+	if err := promQuery(ctx, path, params, out); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func promQuery(ctx context.Context, path string, params url.Values, out any) error {
 	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
@@ -170,11 +240,11 @@ func promGet(ctx context.Context, t *testing.T, path string, params url.Values, 
 	}
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u, http.NoBody)
 	if err != nil {
-		t.Fatalf("direct Prometheus query %s: %v", path, err)
+		return fmt.Errorf("direct Prometheus query %s: %w", path, err)
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("direct Prometheus query %s: %v", path, err)
+		return fmt.Errorf("direct Prometheus query %s: %w", path, err)
 	}
 	defer func() { _ = res.Body.Close() }()
 
@@ -183,14 +253,15 @@ func promGet(ctx context.Context, t *testing.T, path string, params url.Values, 
 		Data   json.RawMessage `json:"data"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
-		t.Fatalf("direct Prometheus query %s: decode: %v", path, err)
+		return fmt.Errorf("direct Prometheus query %s: decode: %w", path, err)
 	}
 	if res.StatusCode != http.StatusOK || body.Status != "success" {
-		t.Fatalf("direct Prometheus query %s: HTTP %d, status %q", path, res.StatusCode, body.Status)
+		return fmt.Errorf("direct Prometheus query %s: HTTP %d, status %q", path, res.StatusCode, body.Status)
 	}
 	if err := json.Unmarshal(body.Data, out); err != nil {
-		t.Fatalf("direct Prometheus query %s: decode data: %v", path, err)
+		return fmt.Errorf("direct Prometheus query %s: decode data: %w", path, err)
 	}
+	return nil
 }
 
 // testMCPWithLLM runs each smoke prompt through an LLM that uses harvest-mcp tools.
