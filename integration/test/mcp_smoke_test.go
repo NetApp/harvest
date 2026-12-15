@@ -9,7 +9,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -66,24 +68,18 @@ func testMCPProtocol(ctx context.Context, t *testing.T, session *mcp.ClientSessi
 	for _, tool := range tools {
 		names[tool.Name] = true
 	}
-	for _, want := range []string{"metrics_query", "infrastructure_health"} {
+	for _, want := range []string{"metrics_query", "list_label_values", "infrastructure_health"} {
 		if !names[want] {
 			t.Fatalf("tool %q not found; harvest-mcp lists %d tools", want, len(tools))
 		}
 	}
 
-	text, isError, err := callTool(ctx, session, "metrics_query", map[string]any{"query": "count(cluster_new_status)"})
-	if err != nil {
-		t.Fatalf("metrics_query: %v", err)
-	}
-	if isError {
-		t.Fatalf("metrics_query returned an error; is Prometheus reachable from harvest-mcp? result: %s", truncate(text))
-	}
+	// metrics_query must return the same value as Prometheus.
+	const query = "count(cluster_new_status)"
+	text := callToolOK(ctx, t, session, "metrics_query", map[string]any{"query": query})
 	var resp struct {
-		Status string `json:"status"`
-		Data   struct {
-			Result []json.RawMessage `json:"result"`
-		} `json:"data"`
+		Status string         `json:"status"`
+		Data   promVectorData `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(text), &resp); err != nil {
 		t.Fatalf("decode metrics_query result: %v; result: %s", err, truncate(text))
@@ -94,13 +90,106 @@ func testMCPProtocol(ctx context.Context, t *testing.T, session *mcp.ClientSessi
 	if len(resp.Data.Result) == 0 {
 		t.Fatal("metrics_query returned no series for cluster_new_status; Harvest data is not reaching Prometheus")
 	}
+	var direct promVectorData
+	promGet(ctx, t, "/api/v1/query", url.Values{"query": {query}}, &direct)
+	if got, want := resp.Data.values(), direct.values(); !slices.Equal(got, want) {
+		t.Fatalf("metrics_query %s returned %v, Prometheus returned %v", query, got, want)
+	}
 
-	text, isError, err = callTool(ctx, session, "infrastructure_health", map[string]any{})
+	// list_label_values must return the same clusters as Prometheus.
+	text = callToolOK(ctx, t, session, "list_label_values", map[string]any{"label": "cluster"})
+	var labels struct {
+		Status string `json:"status"`
+		Data   struct {
+			LabelValues []string `json:"label_values"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(text), &labels); err != nil {
+		t.Fatalf("decode list_label_values result: %v; result: %s", err, truncate(text))
+	}
+	if labels.Status != "success" {
+		t.Fatalf("list_label_values status = %q, want success", labels.Status)
+	}
+	var directClusters []string
+	promGet(ctx, t, "/api/v1/label/cluster/values", nil, &directClusters)
+	slices.Sort(labels.Data.LabelValues)
+	slices.Sort(directClusters)
+	if !slices.Equal(labels.Data.LabelValues, directClusters) {
+		t.Fatalf("list_label_values cluster returned %v, Prometheus returned %v", labels.Data.LabelValues, directClusters)
+	}
+
+	// infrastructure_health content depends on live cluster state, so only check it produced a report.
+	text = callToolOK(ctx, t, session, "infrastructure_health", map[string]any{})
+	if !strings.Contains(text, "## ONTAP Infrastructure Health Report") {
+		t.Fatalf("infrastructure_health did not return a health report: %s", truncate(text))
+	}
+}
+
+// promVectorData is the data section of a Prometheus instant query response.
+type promVectorData struct {
+	Result []struct {
+		Value []any `json:"value"`
+	} `json:"result"`
+}
+
+// values returns the sample values of every series, sorted, without timestamps.
+func (d promVectorData) values() []string {
+	vals := make([]string, 0, len(d.Result))
+	for _, r := range d.Result {
+		if len(r.Value) == 2 {
+			vals = append(vals, fmt.Sprint(r.Value[1]))
+		}
+	}
+	slices.Sort(vals)
+	return vals
+}
+
+// callToolOK calls a harvest-mcp tool and fails the test if the call or the tool returns an error.
+func callToolOK(ctx context.Context, t *testing.T, session *mcp.ClientSession, name string, args map[string]any) string {
+	t.Helper()
+	text, isError, err := callTool(ctx, session, name, args)
 	if err != nil {
-		t.Fatalf("infrastructure_health: %v", err)
+		t.Fatalf("%s: %v", name, err)
 	}
 	if isError {
-		t.Fatalf("infrastructure_health returned an error: %s", truncate(text))
+		t.Fatalf("%s returned an error; is Prometheus reachable from harvest-mcp? result: %s", name, truncate(text))
+	}
+	return text
+}
+
+// promGet queries Prometheus directly and decodes the data section of a successful response into out.
+// Failures name the direct query so they aren't mistaken for harvest-mcp problems.
+func promGet(ctx context.Context, t *testing.T, path string, params url.Values, out any) {
+	t.Helper()
+	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	u := cmds.GetPrometheusURL() + path
+	if len(params) > 0 {
+		u += "?" + params.Encode()
+	}
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u, http.NoBody)
+	if err != nil {
+		t.Fatalf("direct Prometheus query %s: %v", path, err)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("direct Prometheus query %s: %v", path, err)
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	var body struct {
+		Status string          `json:"status"`
+		Data   json.RawMessage `json:"data"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatalf("direct Prometheus query %s: decode: %v", path, err)
+	}
+	if res.StatusCode != http.StatusOK || body.Status != "success" {
+		t.Fatalf("direct Prometheus query %s: HTTP %d, status %q", path, res.StatusCode, body.Status)
+	}
+	if err := json.Unmarshal(body.Data, out); err != nil {
+		t.Fatalf("direct Prometheus query %s: decode data: %v", path, err)
 	}
 }
 
