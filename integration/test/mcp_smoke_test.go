@@ -21,10 +21,13 @@ import (
 )
 
 const (
-	mcpSmokeModel   = "gpt-4.1"
-	mcpSmokePrompt  = "What's the overall health of my infrastructure?"
-	mcpSmokeMaxIter = 5
+	mcpSmokeDefaultModel = "gpt-4.1"
+	mcpSmokeMaxIter      = 5
 )
+
+var mcpSmokePrompts = []string{
+	"What's the overall health of my infrastructure?",
+}
 
 func TestMCPSmoke(t *testing.T) {
 	cmds.SkipIfMissing(t, cmds.MCPSmoke)
@@ -101,23 +104,25 @@ func testMCPProtocol(ctx context.Context, t *testing.T, session *mcp.ClientSessi
 	}
 }
 
-// testMCPWithLLM runs one prompt through an LLM that uses harvest-mcp tools.
+// testMCPWithLLM runs each smoke prompt through an LLM that uses harvest-mcp tools.
 // It fails on MCP-side problems (rejected tool schemas, tools that error) and skips when the LLM side is unavailable.
 func testMCPWithLLM(ctx context.Context, t *testing.T, session *mcp.ClientSession, mcpTools []*mcp.Tool) {
-	creds, err := loadLLMCreds()
+	cfg, err := loadLLMConfig()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if creds["LLM_USER"] == "" || creds["LLM_TOKEN"] == "" {
+	if cfg["LLM_USER"] == "" || cfg["LLM_TOKEN"] == "" {
 		if path := os.Getenv("MCP_SMOKE_ENV_FILE"); path != "" {
 			t.Fatalf("LLM_USER and LLM_TOKEN must be set in MCP_SMOKE_ENV_FILE %s", path)
 		}
 		t.Skip("LLM_USER and LLM_TOKEN not set and MCP_SMOKE_ENV_FILE not configured; skipping LLM check")
 	}
+	cfg["LLM_MODEL"] = cmp.Or(cfg["LLM_MODEL"], mcpSmokeDefaultModel)
+	slog.Info("harvest-mcp smoke LLM", slog.String("model", cfg["LLM_MODEL"]))
 
 	llm := openai.NewClient(
-		option.WithAPIKey(creds["LLM_TOKEN"]),
-		option.WithBaseURL(cmp.Or(creds["LLM_PROXY"], "https://llm-proxy-api.ai.openeng.netapp.com/v1")),
+		option.WithAPIKey(cfg["LLM_TOKEN"]),
+		option.WithBaseURL(cmp.Or(cfg["LLM_PROXY"], "https://llm-proxy-api.ai.openeng.netapp.com/v1")),
 		option.WithMaxRetries(3),
 	)
 
@@ -131,15 +136,24 @@ func testMCPWithLLM(ctx context.Context, t *testing.T, session *mcp.ClientSessio
 		}))
 	}
 
-	messages := []openai.ChatCompletionMessageParamUnion{openai.UserMessage(mcpSmokePrompt)}
+	for i, prompt := range mcpSmokePrompts {
+		t.Run(fmt.Sprintf("prompt_%d", i+1), func(t *testing.T) {
+			runSmokePrompt(ctx, t, &llm, cfg, session, tools, prompt)
+		})
+	}
+}
+
+// runSmokePrompt sends one prompt in a fresh conversation and checks that the LLM answers using harvest-mcp tools.
+func runSmokePrompt(ctx context.Context, t *testing.T, llm *openai.Client, cfg map[string]string, session *mcp.ClientSession, tools []openai.ChatCompletionToolUnionParam, prompt string) {
+	messages := []openai.ChatCompletionMessageParamUnion{openai.UserMessage(prompt)}
 	okCalls := 0
 	for i := range mcpSmokeMaxIter {
 		params := openai.ChatCompletionNewParams{
-			Model:       mcpSmokeModel,
+			Model:       cfg["LLM_MODEL"],
 			Messages:    messages,
 			Tools:       tools,
 			Temperature: openai.Float(0),
-			User:        openai.String(creds["LLM_USER"]),
+			User:        openai.String(cfg["LLM_USER"]),
 		}
 		if i == 0 {
 			params.ToolChoice = openai.ChatCompletionToolChoiceOptionUnionParam{OfAuto: openai.String("required")}
@@ -150,7 +164,7 @@ func testMCPWithLLM(ctx context.Context, t *testing.T, session *mcp.ClientSessio
 			if apiErr, ok := errors.AsType[*openai.Error](err); ok {
 				switch apiErr.StatusCode {
 				case http.StatusBadRequest:
-					t.Fatalf("LLM rejected request (likely an invalid tool schema): %v", err)
+					t.Fatalf("LLM rejected request (invalid tool schema or model %q): %v", cfg["LLM_MODEL"], err)
 				case http.StatusUnauthorized, http.StatusForbidden:
 					t.Fatalf("LLM rejected credentials (HTTP %d); check LLM_TOKEN in MCP_SMOKE_ENV_FILE: %v", apiErr.StatusCode, err)
 				}
@@ -169,7 +183,7 @@ func testMCPWithLLM(ctx context.Context, t *testing.T, session *mcp.ClientSessio
 			if strings.TrimSpace(msg.Content) == "" {
 				t.Fatal("LLM returned an empty answer")
 			}
-			slog.Info("harvest-mcp smoke prompt answered", slog.Int("successfulToolCalls", okCalls), slog.String("answer", msg.Content))
+			slog.Info("harvest-mcp smoke prompt answered", slog.String("prompt", prompt), slog.Int("successfulToolCalls", okCalls), slog.String("answer", msg.Content))
 			return
 		}
 
@@ -220,19 +234,19 @@ func callTool(ctx context.Context, session *mcp.ClientSession, name string, args
 	return sb.String(), res.IsError, nil
 }
 
-// loadLLMCreds returns LLM_USER, LLM_TOKEN and LLM_PROXY from the environment, falling back to the
+// loadLLMConfig returns LLM_USER, LLM_TOKEN, LLM_PROXY and LLM_MODEL from the environment, falling back to the
 // KEY=VALUE file named by MCP_SMOKE_ENV_FILE. The file is parsed here rather than sourced by the shell
 // so Jenkins command tracing cannot print the token.
-func loadLLMCreds() (map[string]string, error) {
-	keys := []string{"LLM_USER", "LLM_TOKEN", "LLM_PROXY"}
-	creds := make(map[string]string, len(keys))
+func loadLLMConfig() (map[string]string, error) {
+	keys := []string{"LLM_USER", "LLM_TOKEN", "LLM_PROXY", "LLM_MODEL"}
+	cfg := make(map[string]string, len(keys))
 	for _, k := range keys {
-		creds[k] = os.Getenv(k)
+		cfg[k] = os.Getenv(k)
 	}
 
 	path := os.Getenv("MCP_SMOKE_ENV_FILE")
 	if path == "" {
-		return creds, nil
+		return cfg, nil
 	}
 	f, err := os.Open(path) //nolint:gosec
 	if err != nil {
@@ -251,14 +265,14 @@ func loadLLMCreds() (map[string]string, error) {
 			continue
 		}
 		key = strings.TrimSpace(key)
-		if v, wanted := creds[key]; wanted && v == "" {
-			creds[key] = strings.Trim(strings.TrimSpace(value), `"'`)
+		if v, wanted := cfg[key]; wanted && v == "" {
+			cfg[key] = strings.Trim(strings.TrimSpace(value), `"'`)
 		}
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("read MCP_SMOKE_ENV_FILE: %w", err)
 	}
-	return creds, nil
+	return cfg, nil
 }
 
 func truncate(s string) string {
