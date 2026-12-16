@@ -331,3 +331,13 @@ objects:
 	}
 	return root
 }
+
+// PollData skips until PollCounter builds the href.
+func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	kp := newKeyPerf("Volume", "volume.yaml")
+	kp.Prop.Href = ""
+
+	got, err := kp.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}

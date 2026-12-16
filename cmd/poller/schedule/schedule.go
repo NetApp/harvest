@@ -76,6 +76,13 @@ func (t *Task) NextDue() time.Duration {
 	return t.interval - time.Since(t.timer)
 }
 
+// RetryIn makes the task due after d without changing its interval.
+func (t *Task) RetryIn(d time.Duration) {
+	if d > 0 && d < t.interval {
+		t.timer = time.Now().Add(d - t.interval)
+	}
+}
+
 // IsDue tells whether it's time to run the task
 func (t *Task) IsDue() bool {
 	return t.NextDue() <= 0

@@ -399,3 +399,12 @@ func newESeries(object string, path string) *ESeries {
 	}
 	return &e
 }
+
+// PollData skips until PollCounter discovers the array.
+func TestPollDataSkipsUntilArrayDiscovered(t *testing.T) {
+	e := newESeries("Volume", "volume.yaml")
+
+	got, err := e.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+}

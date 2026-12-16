@@ -425,6 +425,11 @@ func (r *Rest) PollData() (map[string]*matrix.Matrix, error) {
 		apiD, parseD time.Duration
 		metricCount  uint64
 	)
+	if r.Prop.Href == "" {
+		// Href is built by PollCounter.
+		r.Logger.Warn("skip data poll, counters not loaded yet")
+		return nil, nil
+	}
 	r.Matrix[r.Object].Reset()
 	r.RequestMetadata.Reset()
 
@@ -821,18 +826,21 @@ func (r *Rest) GetRestData(href string, headers ...map[string]string) ([]gjson.R
 }
 
 func (r *Rest) handleError(err error) ([]gjson.Result, error) {
-	if errs.IsRestErr(err, errs.EntryNotExist) {
+	switch {
+	case errs.IsRestErr(err, errs.EntryNotExist):
 		// Some APIs return "entry doesn't exist" instead of an empty collection when the feature is not configured,
 		// e.g., security/authentication/cluster/ad-proxy. Treat it as no records.
 		return nil, nil
+	case errs.IsRestErr(err, errs.MetroClusterNotConfigured):
+		return nil, errs.New(errs.ErrMetroClusterNotConfigured, err.Error())
+	case errs.IsRestErr(err, errs.MetroClusterCheckInProgress):
+		return nil, errs.New(errs.ErrMetroClusterCheckInProgress, err.Error())
+	case errs.IsRestErr(err, errs.NotSupportedOnPlatform):
+		// e.g., FRU on a vsim. Nothing to fix, so stand by.
+		return nil, errs.New(errs.ErrObjectNotAvailable, err.Error())
+	default:
+		return nil, fmt.Errorf("failed to fetch data: %w", err)
 	}
-	if errs.IsRestErr(err, errs.MetroClusterNotConfigured) {
-		// MetroCluster is not configured, return ErrMetroClusterNotConfigured
-		return nil, errors.Join(errs.ErrAPIRequestRejected, errs.New(errs.ErrMetroClusterNotConfigured, err.Error()))
-	} else if errs.IsRestErr(err, errs.MetroClusterCheckInProgress) {
-		return nil, errors.Join(errs.ErrAPIRequestRejected, errs.New(errs.ErrMetroClusterCheckInProgress, err.Error()))
-	}
-	return nil, fmt.Errorf("failed to fetch data: %w", err)
 }
 
 func (r *Rest) CollectAutoSupport(p *collector.Payload) {

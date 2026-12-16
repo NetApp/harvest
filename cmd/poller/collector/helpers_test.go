@@ -182,14 +182,14 @@ func TestImportSubTemplateIgnoresPollerOnlyKeys(t *testing.T) {
 	assert.Equal(t, template.GetChildContentS("client_timeout"), "2m")
 }
 
-// A permission-denied error on a 24h counter task retries in an hour, not a day.
-func TestStandByOnPermissionDenied(t *testing.T) {
+// An error on a 24h counter task retries in an hour, not a day.
+func TestStandByHourly(t *testing.T) {
 	s := schedule.New()
 	err := s.NewTaskString("counter", "24h", 0, nil, false, "")
 	assert.Nil(t, err)
 	task := s.GetTask("counter")
 
-	delay := standByOnPermissionDenied(s, task)
+	delay := standByHourly(s, task)
 	assert.True(t, s.IsStandBy())
 	assert.Equal(t, delay, 1*time.Hour)
 	assert.Equal(t, task.GetInterval(), 1*time.Hour)

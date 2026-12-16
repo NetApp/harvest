@@ -223,6 +223,12 @@ func (e *ESeries) PollData() (map[string]*matrix.Matrix, error) {
 		parseTime time.Duration
 	)
 
+	if e.arrayID == "" {
+		// Array is discovered by PollCounter.
+		e.Logger.Warn("skip data poll, array not discovered yet")
+		return nil, nil
+	}
+
 	mat := e.Matrix[e.Object]
 
 	e.Client.Metadata.Reset()

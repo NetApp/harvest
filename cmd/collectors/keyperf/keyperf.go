@@ -285,7 +285,9 @@ func (kp *KeyPerf) PollData() (map[string]*matrix.Matrix, error) {
 	href := kp.Prop.Href
 	kp.Logger.Debug("fetching href", slog.String("href", href))
 	if href == "" {
-		return nil, errs.New(errs.ErrConfig, "empty url")
+		// Href is built by PollCounter.
+		kp.Logger.Warn("skip data poll, counters not loaded yet")
+		return nil, nil
 	}
 
 	kp.pollDataCalls++
