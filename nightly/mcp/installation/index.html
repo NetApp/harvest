@@ -1587,6 +1587,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#sessions-http-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sessions (HTTP mode)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#scoping-to-harvest-metrics-multi-source-tsdb" class="md-nav__link">
     <span class="md-ellipsis">
       Scoping to Harvest Metrics (Multi-source TSDB)
@@ -2391,6 +2400,15 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#sessions-http-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      Sessions (HTTP mode)
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#scoping-to-harvest-metrics-multi-source-tsdb" class="md-nav__link">
     <span class="md-ellipsis">
       Scoping to Harvest Metrics (Multi-source TSDB)
@@ -2474,10 +2492,9 @@
 <span class="w">  </span>-p<span class="w"> </span><span class="m">8082</span>:8082<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--env<span class="w"> </span><span class="nv">HARVEST_TSDB_URL</span><span class="o">=</span>http://your-prometheus:9090<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>ghcr.io/netapp/harvest-mcp:latest<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>start<span class="w"> </span>--http<span class="w"> </span>--port<span class="w"> </span><span class="m">8082</span><span class="w"> </span>--host<span class="w"> </span><span class="m">0</span>.0.0.0<span class="w"> </span>--stateless
+<span class="w">  </span>start<span class="w"> </span>--http<span class="w"> </span>--port<span class="w"> </span><span class="m">8082</span><span class="w"> </span>--host<span class="w"> </span><span class="m">0</span>.0.0.0
 </code></pre></div>
 <p>If you only want to bind to localhost, omit the <code>--host</code> option.</p>
-<p><code>--stateless</code> keeps no per-client MCP sessions and is recommended. In this mode, GET (SSE stream) and DELETE requests return <code>405 Method Not Allowed</code>; MCP clients handle this. Omit it only if you need stateful sessions; idle sessions are then closed after <code>HARVEST_MCP_SESSION_TIMEOUT</code> (default 24h, <code>0</code> disables), and a client using an expired session gets <code>404</code> and should start a new one; some clients (for example the Go MCP SDK) report an error instead, so the user has to reconnect. An invalid or negative <code>HARVEST_MCP_SESSION_TIMEOUT</code> stops the server at startup, even with <code>--stateless</code>.</p>
 <p>Then configure your mcp.json:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">&quot;servers&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -2559,7 +2576,7 @@ docker<span class="w"> </span>build<span class="w"> </span>-f<span class="w"> </
 </code></pre></div>
 <p>For HTTP mode, start the server first:</p>
 <div class="highlight"><pre><span></span><code><span class="c1"># Start the server</span>
-<span class="nv">HARVEST_TSDB_URL</span><span class="o">=</span>http://your-prometheus:9090<span class="w"> </span>/path/to/harvest-mcp/bin/harvest-mcp<span class="w"> </span>start<span class="w"> </span>--http<span class="w"> </span>--port<span class="w"> </span><span class="m">8082</span><span class="w"> </span>--stateless
+<span class="nv">HARVEST_TSDB_URL</span><span class="o">=</span>http://your-prometheus:9090<span class="w"> </span>/path/to/harvest-mcp/bin/harvest-mcp<span class="w"> </span>start<span class="w"> </span>--http<span class="w"> </span>--port<span class="w"> </span><span class="m">8082</span>
 </code></pre></div>
 <p>Then configure your mcp.json:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
@@ -2580,6 +2597,10 @@ docker<span class="w"> </span>build<span class="w"> </span>-f<span class="w"> </
 <div class="highlight"><pre><span></span><code>docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>ghcr.io/netapp/harvest-mcp:latest<span class="w"> </span>start<span class="w"> </span>--help
 </code></pre></div>
 <p>This displays all available environment variables with descriptions, authentication options, and advanced settings.</p>
+<h3 id="sessions-http-mode">Sessions (HTTP mode)<a class="headerlink" href="#sessions-http-mode" title="Permanent link">&para;</a></h3>
+<p>The HTTP server keeps no per-client sessions by default. This works with MCP clients and behind proxies or gateways.
+If your MCP client needs sessions, start the server with <code>--stateless=false</code>. Idle sessions are then closed after 24 hours;
+set <code>HARVEST_MCP_SESSION_TIMEOUT</code> to change this, for example <code>1h</code>, or <code>0</code> to never close them.</p>
 <h3 id="scoping-to-harvest-metrics-multi-source-tsdb">Scoping to Harvest Metrics (Multi-source TSDB)<a class="headerlink" href="#scoping-to-harvest-metrics-multi-source-tsdb" title="Permanent link">&para;</a></h3>
 <p>If your Prometheus or VictoriaMetrics instance contains metrics from multiple sources — for example, both Harvest and <code>node_exporter</code>, <code>kube-state-metrics</code>, or other exporters — use <code>HARVEST_TSDB_LABEL_FILTER</code> to scope every MCP query exclusively to Harvest metrics.</p>
 <p><strong>Environment variable</strong>: <code>HARVEST_TSDB_LABEL_FILTER</code></p>

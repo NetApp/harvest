@@ -31037,7 +31037,7 @@ These can be generated on demand by running <code>bin/harvest grafana metrics</c
 <p>More information about ONTAP REST performance counters can be found <a href="https://docs.netapp.com/us-en/ontap-pcmap-9121/index.html">here</a>.</p>
 </li>
 </ul>
-<div class="highlight"><pre><span></span><code>Creation Date : 2026-Dec-15
+<div class="highlight"><pre><span></span><code>Creation Date : 2026-Dec-16
 ONTAP Version: 9.16.1
 </code></pre></div>
 <details>
@@ -50671,7 +50671,7 @@ ONTAP Version: 9.16.1
 </table>
 </div>
 <h3 id="metadata_component_status">metadata_component_status<a class="headerlink" href="#metadata_component_status" title="Permanent link">&para;</a></h3>
-<p>status of the collector - 0 means running, 1 means standby, 2 means failed</p>
+<p>status of the collector - 0 means running, 1 means standby, 2 means failed. Standby means Harvest paused the collector and will retry later, and usually no action is needed, e.g., no instances, object not available on cluster, or MetroCluster not configured. Failed means action is needed, e.g., auth failed or permission denied, or the poll failed with an unexpected error, such as API request rejected. The reason label explains the status.</p>
 <table>
 <thead>
 <tr>

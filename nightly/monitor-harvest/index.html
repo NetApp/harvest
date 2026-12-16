@@ -2185,7 +2185,7 @@ Many of these metrics are used in the <code>Harvest Metadata</code> dashboard.</
 </tr>
 <tr>
 <td style="text-align: left;">metadata_component_status</td>
-<td style="text-align: left;">status of the collector - 0 means running, 1 means standby, 2 means failed</td>
+<td style="text-align: left;">status of the collector - 0 means running, 1 means standby, 2 means failed. Standby usually needs no action; failed needs action. See below.</td>
 <td style="text-align: left;">enum</td>
 </tr>
 <tr>
@@ -2237,6 +2237,21 @@ metadata_component_status<span class="o">{</span><span class="nv">name</span><sp
 metadata_component_status<span class="o">{</span><span class="nv">name</span><span class="o">=</span><span class="s2">&quot;Zapi&quot;</span>,<span class="w"> </span><span class="nv">reason</span><span class="o">=</span><span class="s2">&quot;no instances&quot;</span>,target<span class="o">=</span><span class="s2">&quot;SecurityAuditDestination&quot;</span>,type<span class="o">=</span><span class="s2">&quot;collector&quot;</span>,version<span class="o">=</span><span class="s2">&quot;23.04.1417&quot;</span><span class="o">}</span><span class="w"> </span><span class="m">1</span>
 metadata_component_status<span class="o">{</span><span class="nv">name</span><span class="o">=</span><span class="s2">&quot;Zapi&quot;</span>,<span class="w"> </span><span class="nv">reason</span><span class="o">=</span><span class="s2">&quot;no instances&quot;</span>,target<span class="o">=</span><span class="s2">&quot;SnapMirror&quot;</span>,type<span class="o">=</span><span class="s2">&quot;collector&quot;</span>,version<span class="o">=</span><span class="s2">&quot;23.04.1417&quot;</span><span class="o">}</span><span class="w"> </span><span class="m">1</span>
 </code></pre></div>
+<p>The <code>metadata_component_status</code> value and the <code>reason</code> label together tell you what the collector is doing:</p>
+<ul>
+<li><code>0</code> (running): no failure is currently reported.</li>
+<li><code>1</code> (standby): Harvest paused the collector and will retry later. Usually no action is needed. Examples:</li>
+<li><code>reason="no instances"</code>: the object exists, but there are no instances to collect.</li>
+<li><code>reason="object not available on cluster"</code>: the object is not used or not available on this cluster, for example FCVI without MetroCluster FC, a counter table or ZAPI this ONTAP version doesn't have, or FRU on a platform that doesn't support it, such as a vsim.</li>
+<li><code>reason="API not found"</code>: the REST API doesn't exist on this ONTAP version, for example a template for a newer release.</li>
+<li><code>reason="MetroCluster is not configured in cluster"</code>: MetroCluster is not set up on this cluster.</li>
+<li><code>reason="connection error"</code>: the cluster is unreachable. Harvest retries with backoff. Action may be needed if it persists, for example check the network or the poller's address.</li>
+<li>A misspelled <code>query</code> in a custom template also shows one of these reasons, and then action is needed. A misspelled ZAPI name in a Zapi template, object name in a ZapiPerf template, or counter table in a RestPerf template shows <code>object not available on cluster</code>. A misspelled REST API path in a Rest template shows <code>API not found</code>. If you wrote or changed the template, check its <code>query</code> and the poller log for ONTAP's message.</li>
+<li><code>2</code> (failed): action is needed, or the poll failed for an unexpected reason. The status stays failed until the task that failed succeeds. Examples:</li>
+<li><code>reason="auth failed"</code>: the credentials for this poller were rejected. Retried every 5 minutes.</li>
+<li><code>reason="Permission denied"</code>: the ONTAP role for this poller doesn't have the required privilege. Retried hourly.</li>
+<li><code>reason="API request rejected"</code>: ONTAP rejected the request for a reason Harvest doesn't recognize. Check the poller log for ONTAP's message. Retried within 5 minutes, like other unexpected errors.</li>
+</ul>
 <p>The log files for the poller show a similar story. The poller starts with 22 collectors, but drops to 19 after three of the collectors go to standby because there are no instances to collect. </p>
 <div class="highlight"><pre><span></span><code><span class="m">2023</span>-04-17T13:14:18-04:00<span class="w"> </span>INF<span class="w"> </span>./poller.go:539<span class="w"> </span>&gt;<span class="w"> </span>updated<span class="w"> </span>status,<span class="w"> </span>up<span class="w"> </span>collectors:<span class="w"> </span><span class="m">22</span><span class="w"> </span><span class="o">(</span>of<span class="w"> </span><span class="m">22</span><span class="o">)</span>,<span class="w"> </span>up<span class="w"> </span>exporters:<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="o">(</span>of<span class="w"> </span><span class="m">1</span><span class="o">)</span><span class="w"> </span><span class="nv">Poller</span><span class="o">=</span>u2
 <span class="m">2023</span>-04-17T13:14:18-04:00<span class="w"> </span>INF<span class="w"> </span>collector/collector.go:342<span class="w"> </span>&gt;<span class="w"> </span>no<span class="w"> </span>instances,<span class="w"> </span>entering<span class="w"> </span>standby<span class="w"> </span><span class="nv">Poller</span><span class="o">=</span>u2<span class="w"> </span><span class="nv">collector</span><span class="o">=</span>Zapi:SecurityAuditDestination<span class="w"> </span><span class="nv">task</span><span class="o">=</span>data
