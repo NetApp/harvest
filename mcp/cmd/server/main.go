@@ -1177,6 +1177,8 @@ time-series data for ONTAP infrastructure monitoring and analysis.
 Use "harvest-mcp start" to start the MCP server.
 
 ` + envVarHelpText,
+	// main reports the error via cobra.CheckErr; without this it prints twice
+	SilenceErrors: true,
 }
 
 // Command-line flags
@@ -1193,6 +1195,8 @@ func init() {
 	startCmd.Flags().IntVar(&httpPort, "port", 8080, "Port for HTTP transport (default: 8080)")
 	startCmd.Flags().StringVar(&httpHost, "host", "localhost", "Host for HTTP transport (default: localhost)")
 	startCmd.Flags().BoolVar(&stateless, "stateless", true, "Keep no MCP sessions for HTTP transport. Pass --stateless=false for stateful sessions")
+	// Require a value so `--stateless false` sets false instead of leaving "false" as an ignored arg
+	startCmd.Flags().Lookup("stateless").NoOptDefVal = ""
 }
 
 // startCmd represents the start command
