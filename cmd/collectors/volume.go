@@ -5,6 +5,7 @@ import (
 	"github.com/netapp/harvest/v2/pkg/matrix"
 	"github.com/netapp/harvest/v2/pkg/set"
 	"github.com/netapp/harvest/v2/pkg/slogx"
+	"github.com/netapp/harvest/v2/pkg/tree/node"
 	"log/slog"
 	"maps"
 	"regexp"
@@ -13,6 +14,15 @@ import (
 )
 
 var flexgroupRegex = regexp.MustCompile(`^(.*)__(\d{4})$`)
+
+// VolumeStyleLabel returns the label name used for a volume's style:
+// "type" when historicalLabels is true, or "style" otherwise.
+func VolumeStyleLabel(params *node.Node) string {
+	if params != nil && ReadPluginKey(params, "historicalLabels") {
+		return "type"
+	}
+	return "style"
+}
 
 var footprintMetrics = map[string]struct{}{
 	"delayed_free_footprint":       {}, // Rest, Zapi
