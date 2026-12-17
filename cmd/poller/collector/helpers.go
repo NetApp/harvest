@@ -151,7 +151,7 @@ nextFile:
 						removePollerOnlyKeys(finalTemplate, templatePath, c.Logger)
 						continue nextFile
 					}
-					importErrs = append(importErrs, fmt.Errorf("failed to import template: %s file: %w", templatePath, err))
+					importErrs = append(importErrs, fmt.Errorf("failed to import template: %w", err))
 				} else {
 					// any errors w.r.t customTemplate are warnings and should not be returned to caller
 					customTemplate, customTemplateErr = tree.ImportYaml(templatePath)

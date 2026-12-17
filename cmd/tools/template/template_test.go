@@ -7,6 +7,7 @@ import (
 	"github.com/goccy/go-yaml/parser"
 	"github.com/netapp/harvest/v2/assert"
 	"github.com/netapp/harvest/v2/cmd/poller/collector"
+	"github.com/netapp/harvest/v2/pkg/errs"
 	template2 "github.com/netapp/harvest/v2/pkg/template"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
 	"io/fs"
@@ -275,6 +276,13 @@ export_options:
 	assert.Nil(t, err)
 	assert.Equal(t, model.ExportOptions.InstanceKeys, []string{"test_counter"})
 	assert.Equal(t, model.ExportOptions.InstanceLabels, []string{"label_one", "label_two"})
+}
+
+func TestUnmarshalModelEmpty(t *testing.T) {
+	for _, data := range []string{"", "# comment\n", "---\n", "...\n"} {
+		_, err := unmarshalModel([]byte(data))
+		assert.ErrorIs(t, err, errs.ErrEmptyTemplate)
+	}
 }
 
 func TestReadPluginCollectsDynamicLabels(t *testing.T) {

@@ -5,6 +5,8 @@
 package tree
 
 import (
+	"fmt"
+
 	"github.com/goccy/go-yaml/ast"
 	"github.com/goccy/go-yaml/parser"
 	"github.com/netapp/harvest/v2/pkg/errs"
@@ -15,22 +17,24 @@ import (
 
 func ImportYaml(filepath string) (*node.Node, error) {
 	data, err := os.ReadFile(filepath)
-
 	if err != nil {
 		return nil, err
 	}
-
-	// treat an empty file as an error
-	if len(data) == 0 {
-		return nil, errs.New(errs.ErrConfig, "template file is empty or does not exist")
+	n, err := LoadYaml(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath, err)
 	}
-	return LoadYaml(data)
+	return n, nil
 }
 
 func LoadYaml(data []byte) (*node.Node, error) {
 	astFile, err := parser.ParseBytes(data, 0)
 	if err != nil {
 		return nil, err
+	}
+	// empty input, blank lines, comments, or a bare "---" parse without error but have no body
+	if len(astFile.Docs) == 0 || astFile.Docs[0].Body == nil {
+		return nil, errs.ErrEmptyTemplate
 	}
 
 	r := node.New([]byte("Root"))

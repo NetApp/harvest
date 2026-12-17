@@ -80,9 +80,8 @@ func unmarshalModel(data []byte) (Model, error) {
 	if err != nil {
 		return tm, fmt.Errorf("failed to parse template err=%w", err)
 	}
-	// treat an empty file as an error
-	if len(astFile.Docs) == 0 {
-		return tm, errs.New(errs.ErrConfig, "template file is empty or does not exist")
+	if len(astFile.Docs) == 0 || astFile.Docs[0].Body == nil {
+		return tm, errs.ErrEmptyTemplate
 	}
 
 	contentNode := astFile.Docs[0].Body

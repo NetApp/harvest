@@ -131,6 +131,10 @@ func TestCustomYamlIsValid(t *testing.T) {
 			isValid: true,
 		},
 		{
+			path:    "testdata/emptycustom/conf",
+			isValid: true,
+		},
+		{
 			path:        "testdata/misplaced/conf",
 			numInvalid:  1,
 			msgContains: "top-level",
