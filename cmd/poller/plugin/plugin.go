@@ -50,6 +50,17 @@ type Plugin interface {
 	Run(map[string]*matrix.Matrix) ([]*matrix.Matrix, *collector.Metadata, error)
 }
 
+// LabelProvider is implemented by plugins that create instance labels. Template tests use it to
+// verify that every export_options, instance_key, and instance_label is defined by a counter or plugin.
+//
+// Custom plugins only need to return computed label names; literal SetLabel("name", ...) calls are
+// detected automatically from the plugin's Go source. Because template tests construct custom
+// plugins with Params set without calling Init, a custom plugin's NewLabels must not depend on Init.
+// (Built-in plugins such as LabelAgent and Aggregator are initialized before NewLabels is called.)
+type LabelProvider interface {
+	NewLabels() []string
+}
+
 var (
 	modules   = make(map[string]ModuleInfo)
 	modulesMu sync.RWMutex

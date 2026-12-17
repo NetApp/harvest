@@ -24,6 +24,8 @@ type Aggregator struct {
 	rules []*rule
 }
 
+var _ plugin.LabelProvider = (*Aggregator)(nil)
+
 func New(p *plugin.AbstractPlugin) *Aggregator {
 	return &Aggregator{AbstractPlugin: p}
 }

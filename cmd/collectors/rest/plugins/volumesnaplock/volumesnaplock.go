@@ -121,37 +121,43 @@ func (v *VolumeSnaplock) Init(_ conf.Remote) error {
 	return nil
 }
 
-func (v *VolumeSnaplock) processDurationField(instance *matrix.Instance, fieldName string) {
+func (v *VolumeSnaplock) parseDurationField(instance *matrix.Instance, fieldName string) (string, string, bool) {
 	fieldValue := instance.GetLabel(fieldName)
 	if fieldValue == "" {
-		return
+		return "", "", false
 	}
 
-	if seconds, display, err := DurationSecondsAndDisplay(fieldValue, v.cfg); err == nil {
-		instance.SetLabel(fieldName+"_seconds", strconv.FormatInt(seconds, 10))
-		instance.SetLabel(fieldName+"_display", display)
-	} else {
+	seconds, display, err := DurationSecondsAndDisplay(fieldValue, v.cfg)
+	if err != nil {
 		v.SLogger.Debug("Failed to parse duration field",
 			slog.String("field", fieldName),
 			slog.String("value", fieldValue),
 			slog.String("instance", instance.GetLabel("uuid")),
 			slog.String("error", err.Error()))
+		return "", "", false
 	}
+	return strconv.FormatInt(seconds, 10), display, true
 }
 
 func (v *VolumeSnaplock) Run(dataMap map[string]*matrix.Matrix) ([]*matrix.Matrix, *collector.Metadata, error) {
 	data := dataMap[v.Object]
 
-	durationFields := []string{
-		"minimum_retention_period",
-		"default_retention_period",
-		"maximum_retention_period",
-		"autocommit_period",
-	}
-
 	for _, instance := range data.GetInstances() {
-		for _, field := range durationFields {
-			v.processDurationField(instance, field)
+		if sec, disp, ok := v.parseDurationField(instance, "minimum_retention_period"); ok {
+			instance.SetLabel("minimum_retention_period_seconds", sec)
+			instance.SetLabel("minimum_retention_period_display", disp)
+		}
+		if sec, disp, ok := v.parseDurationField(instance, "default_retention_period"); ok {
+			instance.SetLabel("default_retention_period_seconds", sec)
+			instance.SetLabel("default_retention_period_display", disp)
+		}
+		if sec, disp, ok := v.parseDurationField(instance, "maximum_retention_period"); ok {
+			instance.SetLabel("maximum_retention_period_seconds", sec)
+			instance.SetLabel("maximum_retention_period_display", disp)
+		}
+		if sec, disp, ok := v.parseDurationField(instance, "autocommit_period"); ok {
+			instance.SetLabel("autocommit_period_seconds", sec)
+			instance.SetLabel("autocommit_period_display", disp)
 		}
 	}
 	return nil, nil, nil

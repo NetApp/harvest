@@ -109,12 +109,12 @@ Transport Options:
   --http                        Enable HTTP transport (default: stdio)
   --port                        Port for HTTP transport (default: 8080)
   --host                        Host for HTTP transport (default: localhost)
-  --stateless                   Keep no MCP sessions (recommended behind proxies and gateways).
-                                GET (SSE stream) and DELETE requests return 405 in this mode
-  HARVEST_MCP_SESSION_TIMEOUT   Close HTTP sessions idle for this duration (default: 24h, 0 disables).
-                                Clients get 404 for an expired session and must re-initialize.
-                                Has no effect with --stateless, but invalid or negative values
-                                stop the server in both modes
+  --stateless                   Keep no MCP sessions (default: true). Pass --stateless=false for
+                                stateful sessions
+  HARVEST_MCP_SESSION_TIMEOUT   With --stateless=false, close HTTP sessions idle for this duration
+                                (default: 24h, 0 disables). Clients get 404 for an expired session
+                                and must re-initialize. Invalid or negative values stop the server
+                                in both modes
 
 Prometheus Reload Control:
   HARVEST_TSDB_AUTO_RELOAD      Enable automatic reload after rule changes: true/false (default: true)
@@ -1177,6 +1177,8 @@ time-series data for ONTAP infrastructure monitoring and analysis.
 Use "harvest-mcp start" to start the MCP server.
 
 ` + envVarHelpText,
+	// main reports the error via cobra.CheckErr; without this it prints twice
+	SilenceErrors: true,
 }
 
 // Command-line flags
@@ -1192,7 +1194,9 @@ func init() {
 	startCmd.Flags().BoolVar(&httpMode, "http", false, "Enable HTTP transport mode (default: stdio)")
 	startCmd.Flags().IntVar(&httpPort, "port", 8080, "Port for HTTP transport (default: 8080)")
 	startCmd.Flags().StringVar(&httpHost, "host", "localhost", "Host for HTTP transport (default: localhost)")
-	startCmd.Flags().BoolVar(&stateless, "stateless", false, "Keep no MCP sessions for HTTP transport (recommended behind proxies and gateways). GET (SSE stream) and DELETE return 405")
+	startCmd.Flags().BoolVar(&stateless, "stateless", true, "Keep no MCP sessions for HTTP transport (`true|false`). Pass --stateless=false for stateful sessions")
+	// Require a value so `--stateless false` sets false instead of leaving "false" as an ignored arg
+	startCmd.Flags().Lookup("stateless").NoOptDefVal = ""
 }
 
 // startCmd represents the start command

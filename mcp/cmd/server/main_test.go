@@ -6,6 +6,48 @@ import (
 	"time"
 )
 
+func TestStatelessFlag(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		want    bool
+		wantErr string
+	}{
+		{name: "default is stateless", args: nil, want: true},
+		{name: "stateful opt-in", args: []string{"--stateless=false"}, want: false},
+		{name: "space-separated false", args: []string{"--stateless", "false"}, want: false},
+		{name: "space-separated true", args: []string{"--stateless", "true"}, want: true},
+		{name: "numeric false", args: []string{"--stateless", "0"}, want: false},
+		{name: "bare flag needs a value", args: []string{"--stateless"}, wantErr: "flag needs an argument: --stateless"},
+		{name: "next flag is not a value", args: []string{"--stateless", "--http"}, wantErr: `invalid argument "--http" for "--stateless" flag`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			flag := startCmd.Flags().Lookup("stateless")
+			t.Cleanup(func() {
+				_ = flag.Value.Set(flag.DefValue)
+				flag.Changed = false
+			})
+			err := startCmd.Flags().Parse(tt.args)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("Parse(%v) error = %v, want it to contain %q", tt.args, err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Parse(%v) error: %v", tt.args, err)
+			}
+			if startCmd.Flags().NArg() != 0 {
+				t.Errorf("Parse(%v) left positional args %q", tt.args, startCmd.Flags().Args())
+			}
+			if stateless != tt.want {
+				t.Errorf("stateless = %v, want %v", stateless, tt.want)
+			}
+		})
+	}
+}
+
 func TestSessionTimeout(t *testing.T) {
 	tests := []struct {
 		name    string

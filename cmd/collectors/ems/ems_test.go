@@ -1,17 +1,23 @@
 package ems
 
 import (
+	"fmt"
 	"github.com/netapp/harvest/v2/assert"
 	"github.com/netapp/harvest/v2/cmd/collectors"
 	"github.com/netapp/harvest/v2/cmd/poller/collector"
 	"github.com/netapp/harvest/v2/cmd/poller/options"
+	"github.com/netapp/harvest/v2/cmd/tools/rest"
+	"github.com/netapp/harvest/v2/pkg/auth"
 	"github.com/netapp/harvest/v2/pkg/conf"
 	"github.com/netapp/harvest/v2/pkg/slogx"
 	"github.com/netapp/harvest/v2/pkg/tree"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -42,6 +48,47 @@ func BookendEmsTest(t *testing.T, e *Ems) {
 
 	// Step 3: Generate Bookend issuing ems and validate auto resolution functionality
 	e.testAutoResolvingEms(t, "testdata/autoresolveEms.json")
+}
+
+func TestPollDataWaitsForPollInstance(t *testing.T) {
+	clusterTime := time.Now().UTC()
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch req.URL.Path {
+		case "/api/support/ems/messages":
+			// None of these events are in the template, so eventNames ends up empty.
+			_, _ = w.Write([]byte(`{"records":[{"name":"not.in.template"}],"num_records":1}`))
+		case "/api/private/cli/cluster/date":
+			_, _ = fmt.Fprintf(w, `{"records":[{"date":%q}],"num_records":1}`, clusterTime.Format(time.RFC3339))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	e := NewEms()
+	poller := &conf.Poller{
+		Addr:           strings.TrimPrefix(server.URL, "https://"),
+		Username:       "test-user",
+		Password:       "test-password",
+		UseInsecureTLS: new(true),
+	}
+	client, err := rest.New(poller, 5*time.Second, auth.NewCredentials(poller, slog.New(slog.DiscardHandler)))
+	assert.Nil(t, err)
+	e.Client = client
+
+	got, err := e.PollData()
+	assert.Nil(t, err)
+	assert.Nil(t, got)
+	assert.Equal(t, e.lastFilterTime, int64(0))
+
+	_, err = e.PollInstance()
+	assert.Nil(t, err)
+	assert.Equal(t, len(e.eventNames), 0)
+
+	_, err = e.PollData()
+	assert.Nil(t, err)
+	assert.True(t, e.lastFilterTime > 0)
 }
 
 func NewEms() *Ems {

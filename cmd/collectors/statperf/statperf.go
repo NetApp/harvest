@@ -390,7 +390,7 @@ func (s *StatPerf) PollCounter() (map[string]*matrix.Matrix, error) {
 
 	records, err = rest.FetchPost(s.Client, &s.RequestMetadata, "api/private/cli", cliCommand)
 	if err != nil {
-		return nil, err
+		return nil, counterErr(err)
 	}
 
 	err = s.pollCounter(records, time.Since(apiT))
@@ -421,7 +421,10 @@ func (s *StatPerf) pollCounter(records []gjson.Result, apiD time.Duration) error
 	mat := s.Matrix[s.Object]
 
 	parseT = time.Now()
-	firstRecord := records[0]
+	if len(records) == 0 {
+		return errs.New(errs.ErrNoMetric, "no counters in response")
+	}
+	firstRecord := records[0] //nolint:gosec // G602 false positive: guarded by the len check above
 	fr := firstRecord.ClonedString()
 	if fr == "" {
 		return errs.New(errs.ErrConfig, "no data found")
@@ -581,13 +584,17 @@ func (s *StatPerf) PollData() (map[string]*matrix.Matrix, error) {
 		records      []gjson.Result
 	)
 
-	if s.instanceNames.Size() == 0 {
-		return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
-	}
-
 	timestamp := s.Matrix[s.Object].GetMetric(collectors.TimestampMetricName)
 	if timestamp == nil {
-		return nil, errs.New(errs.ErrConfig, "missing timestamp metric")
+		// PollCounter creates the timestamp metric. Skip until it succeeds so the counter error stays the status.
+		s.Logger.Warn("skip data poll, counters not loaded yet")
+		return nil, nil
+	}
+
+	// Skip until PollInstance loads instances; standing by on data would stop PollInstance from running.
+	if s.instanceNames.Size() == 0 {
+		s.Logger.Warn("skip data poll, instances not loaded yet")
+		return nil, nil
 	}
 
 	startTime = time.Now()
@@ -1161,6 +1168,26 @@ func (s *StatPerf) LoadPlugin(kind string, abc *plugin.AbstractPlugin) plugin.Pl
 	return nil
 }
 
+// counterErr maps 8585320 (object not on this ONTAP version) to object not available.
+func counterErr(err error) error {
+	if errs.IsRestErr(err, errs.TableNotFound) {
+		return errs.New(errs.ErrObjectNotAvailable, err.Error())
+	}
+	return err
+}
+
+// instanceErr maps instance-poll errors that mean the object has nothing to collect on this cluster.
+func (s *StatPerf) instanceErr(err error) error {
+	switch {
+	case errs.IsRestErr(err, errs.EntryNotExist):
+		return errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
+	case errs.IsRestErr(err, errs.CounterCollectionDisabled), errs.IsRestErr(err, errs.InstanceNameNotExist):
+		// 8585355 means the hardware is absent, e.g., fcp_port without FC ports, like ZapiPerf's 13001.
+		return errs.New(errs.ErrObjectNotAvailable, err.Error())
+	}
+	return err
+}
+
 // PollInstance updates instance cache
 func (s *StatPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 	var (
@@ -1206,10 +1233,7 @@ func (s *StatPerf) PollInstance() (map[string]*matrix.Matrix, error) {
 	s.RequestMetadata.Reset()
 	records, err = rest.FetchPost(s.Client, &s.RequestMetadata, endpoint, cliCommand, headers)
 	if err != nil {
-		if errs.IsRestErr(err, errs.EntryNotExist) {
-			return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
-		}
-		return nil, err
+		return nil, s.instanceErr(err)
 	}
 
 	var qosWorkloads map[string]gjson.Result
@@ -1279,7 +1303,8 @@ func (s *StatPerf) pollInstance(mat *matrix.Matrix, records []gjson.Result, qosW
 		count                            int
 	)
 
-	s.instanceNames = set.New()
+	// Assigned to s.instanceNames after parsing, so a parse error keeps the previous names.
+	instanceNames := set.New()
 	oldInstances = set.New()
 	parseT := time.Now()
 	for key := range mat.GetInstances() {
@@ -1288,7 +1313,10 @@ func (s *StatPerf) pollInstance(mat *matrix.Matrix, records []gjson.Result, qosW
 	oldSize = oldInstances.Size()
 
 	instanceKeys := s.Prop.InstanceKeys
-	firstRecord := records[0]
+	if len(records) == 0 {
+		return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")
+	}
+	firstRecord := records[0] //nolint:gosec // G602 false positive: guarded by the len check above
 	fr := firstRecord.ClonedString()
 	if fr != "" {
 		instances, err := s.parseInstances(firstRecord.ClonedString())
@@ -1321,12 +1349,13 @@ func (s *StatPerf) pollInstance(mat *matrix.Matrix, records []gjson.Result, qosW
 				s.Logger.Error("add instance", slogx.Err(err), slog.String("instanceKey", instanceKey))
 				continue
 			}
-			s.instanceNames.Add(instance.Instance)
+			instanceNames.Add(instance.Instance)
 			if qosWorkloads != nil {
 				s.setQosLabels(qos, inst)
 			}
 		}
 	}
+	s.instanceNames = instanceNames
 
 	if count == 0 {
 		return nil, errs.New(errs.ErrNoInstance, "no "+s.Object+" instances on cluster")

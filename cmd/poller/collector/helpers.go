@@ -151,7 +151,7 @@ nextFile:
 						removePollerOnlyKeys(finalTemplate, templatePath, c.Logger)
 						continue nextFile
 					}
-					importErrs = append(importErrs, fmt.Errorf("failed to import template: %s file: %w", templatePath, err))
+					importErrs = append(importErrs, fmt.Errorf("failed to import template: %w", err))
 				} else {
 					// any errors w.r.t customTemplate are warnings and should not be returned to caller
 					customTemplate, customTemplateErr = tree.ImportYaml(templatePath)
@@ -366,12 +366,11 @@ func pollErrorAttrs(err error) []any {
 	return attrs
 }
 
-// standByOnPermissionDenied puts s in standby after task fails with a permission-denied error
-// and returns how long until the task is retried.
+// standByHourly puts s in standby for an hour after task fails and returns how long until the task is retried.
 // Use SetStandByMode, not SetStandByModeMax. Standby pauses every task in the collector,
-// so a permission error on a 24h counter task would otherwise stop the data task for a day.
-// Retry every hour so collection resumes soon after the role is fixed.
-func standByOnPermissionDenied(s *schedule.Schedule, task *schedule.Task) time.Duration {
+// so an error on a 24h counter task would otherwise stop the data task for a day.
+// Retry every hour so collection resumes soon after, e.g., the role is fixed.
+func standByHourly(s *schedule.Schedule, task *schedule.Task) time.Duration {
 	standbyDelay := 1 * time.Hour
 	s.SetStandByMode(task, standbyDelay)
 	return standbyDelay
