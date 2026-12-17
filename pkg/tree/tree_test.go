@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/netapp/harvest/v2/assert"
+	"github.com/netapp/harvest/v2/pkg/errs"
 )
 
 func TestImportYaml(t *testing.T) {
@@ -241,6 +242,41 @@ func TestImport2108Yaml(t *testing.T) {
 		if volumeAutoSizeAttributesGot != volumeAutoSizeAttributesWant {
 			t.Errorf("got %v, want %v", volumeAutoSizeAttributesGot, volumeAttributesGot)
 		}
+	}
+}
+
+func TestLoadYamlEmpty(t *testing.T) {
+	tests := []struct {
+		name    string
+		yaml    string
+		wantErr bool
+	}{
+		{name: "zero bytes", yaml: "", wantErr: true},
+		{name: "newline", yaml: "\n", wantErr: true},
+		{name: "crlf", yaml: "\r\n", wantErr: true},
+		{name: "whitespace", yaml: "   \n", wantErr: true},
+		{name: "indented comment", yaml: "  # indented\n", wantErr: true},
+		{name: "comment only", yaml: "# comment\n", wantErr: true},
+		{name: "document marker", yaml: "---\n", wantErr: true},
+		{name: "document marker with comment", yaml: "---\n# comment\n", wantErr: true},
+		{name: "document end marker", yaml: "...\n", wantErr: true},
+		{name: "empty map", yaml: "{}\n"},
+		{name: "empty objects", yaml: "objects:\n"},
+		{name: "scalar key", yaml: "name: Volume\n"},
+		{name: "leading comment", yaml: "# comment\nname: Volume\n"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			n, err := LoadYaml([]byte(tt.yaml))
+			if tt.wantErr {
+				assert.ErrorIs(t, err, errs.ErrEmptyTemplate)
+				assert.Nil(t, n)
+				return
+			}
+			assert.Nil(t, err)
+			assert.NotNil(t, n)
+		})
 	}
 }
 

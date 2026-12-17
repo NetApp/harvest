@@ -1,0 +1,3 @@
+# valid: a fully commented-out custom.yaml is skipped
+# objects:
+#   Volume: volume.yaml

@@ -35,6 +35,7 @@ const (
 	ErrMissingMetric               = harvestError("missing metric")
 	ErrNoTemplateMatch             = harvestError("no template matches")
 	ErrObjectNotAvailable          = harvestError("object not available on cluster")
+	ErrEmptyTemplate               = harvestError("template is empty or contains only comments")
 )
 
 const (

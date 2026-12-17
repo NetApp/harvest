@@ -5,11 +5,13 @@ import (
 	"github.com/netapp/harvest/v2/cmd/poller/options"
 	"github.com/netapp/harvest/v2/cmd/poller/schedule"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/third_party/go-version"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 )
@@ -159,6 +161,17 @@ func TestImportTemplateIgnoresPollerOnlyKeys(t *testing.T) {
 		assert.False(t, template.HasChildS(key))
 	}
 	assert.Equal(t, template.GetChildContentS("collector"), "Rest")
+}
+
+func TestImportTemplateCommentOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv(conf.HomeEnvVar, home)
+	writeTemplate(t, filepath.Join(home, "conf", "rest", "custom.yaml"), "# objects:\n#   Volume: volume.yaml\n")
+
+	template, err := ImportTemplate([]string{"conf"}, "custom.yaml", "Rest")
+	assert.ErrorIs(t, err, errs.ErrEmptyTemplate)
+	assert.True(t, strings.Contains(err.Error(), filepath.Join("conf", "rest", "custom.yaml")))
+	assert.Nil(t, template)
 }
 
 func TestImportSubTemplateIgnoresPollerOnlyKeys(t *testing.T) {
