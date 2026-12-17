@@ -334,6 +334,7 @@ objects:
 
 // PollData skips until PollCounter builds the href.
 func TestPollDataSkipsUntilCountersLoad(t *testing.T) {
+	conf.TestLoadHarvestConfig("testdata/config.yml")
 	kp := newKeyPerf("Volume", "volume.yaml")
 	kp.Prop.Href = ""
 

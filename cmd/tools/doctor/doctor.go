@@ -10,6 +10,7 @@ import (
 	"github.com/netapp/harvest/v2/cmd/poller/collector"
 	"github.com/netapp/harvest/v2/pkg/color"
 	"github.com/netapp/harvest/v2/pkg/conf"
+	"github.com/netapp/harvest/v2/pkg/errs"
 	"github.com/netapp/harvest/v2/pkg/safefs"
 	"github.com/netapp/harvest/v2/pkg/tree"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
@@ -333,6 +334,11 @@ func checkConfTemplates(confPaths []string) validation {
 				continue
 			}
 			template, err := collector.ImportTemplate(confPaths, "custom.yaml", flavor)
+			if errors.Is(err, errs.ErrEmptyTemplate) {
+				// the poller ignores an empty custom.yaml, so warn instead of failing
+				fmt.Printf("%s: %s is empty or only has comments and will be ignored\n", color.Colorize("Warning", color.Yellow), custom)
+				continue
+			}
 			if err != nil {
 				valid.isValid = false
 				valid.invalid = append(valid.invalid, fmt.Sprintf(`%s is empty or invalid err=%+v`, custom, err))
