@@ -6,6 +6,7 @@ import (
 
 	"github.com/netapp/harvest/v2/assert"
 	"github.com/netapp/harvest/v2/pkg/matrix"
+	"github.com/netapp/harvest/v2/pkg/tree/node"
 )
 
 // newVolumeMatrix returns a volume matrix with export options set, as a real
@@ -214,4 +215,17 @@ func TestProcessFlexGroupFootPrintConstituentsAreSummed(t *testing.T) {
 	gotHot, ok := cache.GetMetric("hot_data").GetValueFloat64(fg)
 	assert.True(t, ok)
 	assert.Equal(t, gotHot, 270.0)
+}
+
+func TestVolumeStyleLabel(t *testing.T) {
+	assert.Equal(t, VolumeStyleLabel(nil), "style")
+
+	params := node.NewS("Volume")
+	assert.Equal(t, VolumeStyleLabel(params), "style")
+
+	params.SetChildContentS("historicalLabels", "false")
+	assert.Equal(t, VolumeStyleLabel(params), "style")
+
+	params.SetChildContentS("historicalLabels", "true")
+	assert.Equal(t, VolumeStyleLabel(params), "type")
 }

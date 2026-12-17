@@ -36,6 +36,8 @@ type LabelAgent struct {
 	valueToNumRegexRules []valueToNumRegexRule
 }
 
+var _ plugin.LabelProvider = (*LabelAgent)(nil)
+
 func New(p *plugin.AbstractPlugin) *LabelAgent {
 	return &LabelAgent{AbstractPlugin: p}
 }

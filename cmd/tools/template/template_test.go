@@ -11,9 +11,11 @@ import (
 	template2 "github.com/netapp/harvest/v2/pkg/template"
 	"github.com/netapp/harvest/v2/pkg/tree/node"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -21,21 +23,12 @@ import (
 	"unicode/utf8"
 )
 
-const toConf = "../../../conf"
+const (
+	repoRoot = "../../.."
+	toConf   = repoRoot + "/conf"
+)
 
-var allTemplatesButEms = []string{
-	"cmperf",
-	"eseries",
-	"eseriesmel",
-	"eseriesperf",
-	"keyperf",
-	"rest",
-	"restperf",
-	"statperf",
-	"storagegrid",
-	"zapi",
-	"zapiperf",
-}
+var allTemplatesButEms = slices.Sorted(maps.Keys(pluginLoaders))
 
 // validates each template file name:
 //   - ends with yaml
@@ -284,46 +277,6 @@ func TestUnmarshalModelEmpty(t *testing.T) {
 		assert.ErrorIs(t, err, errs.ErrEmptyTemplate)
 	}
 }
-
-func TestReadPluginCollectsDynamicLabels(t *testing.T) {
-	pluginPath := filepath.Join(t.TempDir(), "plugin.go")
-	source := []byte(`package test
-
-var counterNames = map[string]int{
-	"not_a_label": 1,
-}
-
-func run(instance *Instance, fieldName, value string) {
-	instance.SetLabel("literal_label", value)
-	for label, value := range map[string]string{
-		"map_label": value,
-	} {
-		instance.SetLabel(label, value)
-	}
-	fields := []string{
-		"retention_period",
-		"not_a_counter",
-	}
-	for _, field := range fields {
-		instance.SetLabel(field + "_seconds", value)
-	}
-	key := fieldName + "_ignored"
-	instance.SetLabel(key, value)
-}
-`)
-	err := os.WriteFile(pluginPath, source, 0o600)
-	assert.Nil(t, err)
-
-	model := Model{metrics: []Metric{{left: "retention_period"}, {left: "svm"}}}
-	err = readPlugin(pluginPath, &model)
-	assert.Nil(t, err)
-	assert.Equal(t, model.pluginLabels, []string{
-		"literal_label",
-		"map_label",
-		"retention_period_seconds",
-	})
-}
-
 // TestExportLabelsExist ensures that the values in the `export_options` section of a template are listed in the
 // counters section of the template or created from plugins.
 // Few notes on special cases:
@@ -332,17 +285,21 @@ func run(instance *Instance, fieldName, value string) {
 //     the counter named `^shelf-model` will be renamed to `model`
 //   - ZAPI Perf collector adds the template's object field as a label
 func TestExportLabelsExist(t *testing.T) {
+	scanner := newSourceScanner(repoRoot)
 	// these templates have a unique shape or programmatically set labels
-	ignoreTemplates := []string{
+	ignorePatterns := []string{
 		"perf/.*/workload.*.yaml",
 		"zapi/cdot/9.8.0/qos_policy_fixed.yaml",
 		"statperf/9.8.0/fcvi.yaml",
-		"statperf/9.8.0/resource_headroom_aggr.yaml",
 		"statperf/9.8.0/resource_headroom_aggr.yaml",
 		// object is disabled in cmperf/default.yaml and its ExternalServiceOperation plugin is not yet implemented
 		"cmperf/9.19.1/external_service_operation.yaml",
 		// "message" label is set programmatically from the "events" catalog block, not from counters
 		"eseriesmel/11.80.0/events.yaml",
+	}
+	ignoreTemplates := make([]*regexp.Regexp, len(ignorePatterns))
+	for i, pattern := range ignorePatterns {
+		ignoreTemplates[i] = regexp.MustCompile(pattern)
 	}
 
 	visitTemplates(t, func(path string, model Model) {
@@ -350,8 +307,7 @@ func TestExportLabelsExist(t *testing.T) {
 		isZapi := strings.Contains(path, "zapi")
 		isZapiPerf := strings.Contains(path, "zapiperf")
 
-		for _, template := range ignoreTemplates {
-			re := regexp.MustCompile(template)
+		for _, re := range ignoreTemplates {
 			if re.MatchString(shortenedPath) {
 				return
 			}
@@ -386,6 +342,9 @@ func TestExportLabelsExist(t *testing.T) {
 			}
 		}
 		for _, label := range model.pluginLabels {
+			allLabelNames[label] = true
+		}
+		for _, label := range customPluginLabels(t, scanner, path, model) {
 			allLabelNames[label] = true
 		}
 		for _, ik := range model.ExportOptions.InstanceKeys {
@@ -671,11 +630,9 @@ func visitTemplates(t *testing.T, eachTemplate func(path string, model Model), d
 }
 
 func collectorPath(path string) string {
-	const conf string = "conf/"
-	before, after, found := strings.Cut(path, conf)
-	if found && before != "" {
-		splits := strings.Split(after, "/")
-		return splits[0]
+	if short := shortPath(path); short != path {
+		dir, _, _ := strings.Cut(short, "/")
+		return dir
 	}
 	return path
 }

@@ -290,23 +290,22 @@ func (s *SVM) updateSVM(data *matrix.Matrix) {
 		}
 
 		// Apply optional CIFS/AD labels without retaining stale values.
-		for label, value := range map[string]string{
-			"cifs_auth_style":                cifsServer.authStyle,
-			"cifs_server":                    cifsServer.server,
-			"cifs_domain":                    cifsServer.domain,
-			"cifs_domain_workgroup":          cifsServer.domainWorkgroup,
-			"cifs_organizational_unit":       cifsServer.organizationalUnit,
-			"cifs_is_aes_encryption_enabled": cifsData.aesEncryption,
-			"cifs_ad_ldap_session_security":  cifsData.adLdapSessionSecurity,
-			"cifs_ad_ldap_use_ldaps":         cifsData.adLdapUseLdaps,
-			"cifs_use_start_tls_for_ad_ldap": cifsData.adLdapStartTLS,
-		} {
+		setLabel := func(label, value string) {
 			if value == "" {
 				svmInstance.RemoveLabel(label)
 			} else {
 				svmInstance.SetLabel(label, value)
 			}
 		}
+		setLabel("cifs_ad_ldap_session_security", cifsData.adLdapSessionSecurity)
+		setLabel("cifs_ad_ldap_use_ldaps", cifsData.adLdapUseLdaps)
+		setLabel("cifs_auth_style", cifsServer.authStyle)
+		setLabel("cifs_domain", cifsServer.domain)
+		setLabel("cifs_domain_workgroup", cifsServer.domainWorkgroup)
+		setLabel("cifs_is_aes_encryption_enabled", cifsData.aesEncryption)
+		setLabel("cifs_organizational_unit", cifsServer.organizationalUnit)
+		setLabel("cifs_server", cifsServer.server)
+		setLabel("cifs_use_start_tls_for_ad_ldap", cifsData.adLdapStartTLS)
 
 		// Update nfs_protocol_enabled label in svm
 		if nfsEnable, ok := s.nfsEnabled[svmName]; ok {

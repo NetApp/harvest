@@ -26,8 +26,15 @@ type Volume struct {
 	volumesMap          map[string]string // volume-name -> volume-extended-style map
 }
 
+var _ plugin.LabelProvider = (*Volume)(nil)
+
 func New(p *plugin.AbstractPlugin) plugin.Plugin {
 	return &Volume{AbstractPlugin: p}
+}
+
+// NewLabels returns the volume style label set by ProcessFlexGroupData.
+func (v *Volume) NewLabels() []string {
+	return []string{collectors.VolumeStyleLabel(v.Params)}
 }
 
 func (v *Volume) Init(remote conf.Remote) error {
@@ -36,11 +43,7 @@ func (v *Volume) Init(remote conf.Remote) error {
 		return err
 	}
 
-	v.styleType = "style"
-
-	if v.Params.HasChildS("historicalLabels") {
-		v.styleType = "type"
-	}
+	v.styleType = collectors.VolumeStyleLabel(v.Params)
 
 	if v.Options.IsTest {
 		return nil
