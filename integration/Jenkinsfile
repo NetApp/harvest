@@ -16,6 +16,7 @@ pipeline {
         string(name: 'DOCKER_MCP',  defaultValue: '', description: 'http url of harvest-mcp docker tar')
         string(name: 'RPM',     defaultValue: '', description: 'http url of rpm file')
         string(name: 'NATIVE',  defaultValue: '', description: 'http url of native tar file')
+        string(name: 'ESERIES', defaultValue: 'true', description: 'true to run the E-Series smoke test on the docker build, false to skip it')
     }
     environment {
         BUILD_ID="dontKillMe"
@@ -241,6 +242,79 @@ pipeline {
                                         docker ps -q | xargs docker stop | xargs docker rm --force
                                     """
                                     archiveArtifacts artifacts: "docker_logs.zip", fingerprint: true
+                                }
+                            }
+                        }
+                    }
+                }
+                stage('DOCKER_ESERIES') {
+                    when {
+                        beforeAgent true
+                        expression {
+                            return params.ESERIES == 'true'
+                        }
+                    }
+                    agent {
+                        label "docker"
+                    }
+                    stages('Test on Docker Pkg with E-Series') {
+                        stage('Setup') {
+                            steps {
+                                printNodeInfo()
+                                cleanWs()
+                                stopAndRemoveDockers()
+                                setupWorkspace()
+                                sh '''
+                                cp /home/harvestfiles/harvest_eseries.yml $WORKSPACE/harvest/integration/test/harvest.yml
+                                '''
+                            }
+                        }
+                        stage('Install Docker E-Series') {
+                            steps {
+                                sh '''
+                                echo "Installing Docker for E-Series"
+                                curl -O $DOCKER && docker load -i docker_harvest.tar
+                                rm -rf $WORKSPACE/docker
+                                mkdir $WORKSPACE/docker
+                                cd $WORKSPACE/docker
+                                cp -rf $WORKSPACE/harvest/integration/test/harvest.yml .
+                                docker run --rm \
+                                  --entrypoint "bin/harvest" \
+                                  --volume "$(pwd):/opt/temp" \
+                                  --volume "$(pwd)/harvest.yml:/opt/harvest/harvest.yml" \
+                                  ghcr.io/netapp/harvest:latest \
+                                  generate docker full \
+                                  --output harvest-compose.yml \
+                                  --image ghcr.io/netapp/harvest:latest
+                                docker compose -f prom-stack.yml -f harvest-compose.yml up -d --remove-orphans
+                                sleep 1m
+                                if [ -z "$(docker ps -q --filter name=poller)" ]; then
+                                    echo "No E-Series pollers running"
+                                    docker ps -a
+                                    exit 1
+                                fi
+                                '''
+                            }
+                        }
+                        stage('Running Test') {
+                            steps {
+                                sh """
+                                export VERSION=$VERSION
+                                ESERIES=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                """
+                            }
+                            post {
+                                always {
+                                    sh """
+                                        COPY_DOCKER_LOGS=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                        rm -f docker_eseries_logs.zip
+                                        zip -r docker_eseries_logs.zip /var/log/harvest
+                                        cd $WORKSPACE/docker
+                                        ANALYZE_DOCKER_LOGS=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                        ESERIES=1 CHECK_METRICS=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                        docker ps -q | xargs docker stop | xargs docker rm --force
+                                    """
+                                    archiveArtifacts artifacts: "docker_eseries_logs.zip", fingerprint: true
                                 }
                             }
                         }
