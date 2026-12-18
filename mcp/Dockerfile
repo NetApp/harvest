@@ -9,6 +9,8 @@ SHELL ["/bin/bash", "-c"]
 ARG INSTALL_DIR=/opt/harvest-mcp
 ARG BUILD_DIR=/opt/home
 ARG VERSION=1.0.0
+ARG RELEASE=nightly
+ARG COMMIT
 
 WORKDIR $BUILD_DIR
 
@@ -22,7 +24,8 @@ COPY .harvest.env ./
 
 WORKDIR $BUILD_DIR/mcp
 
-RUN make build VERSION=$VERSION
+# .git is not copied into the image, so the commit comes from a build arg when the caller provides one.
+RUN make build VERSION=$VERSION RELEASE=$RELEASE ${COMMIT:+COMMIT=$COMMIT}
 
 RUN mkdir -p $INSTALL_DIR/bin
 RUN cp -a $BUILD_DIR/mcp/bin/harvest-mcp $INSTALL_DIR/bin/
