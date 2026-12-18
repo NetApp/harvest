@@ -23,9 +23,9 @@ endif
 
 RELEASE      ?= 1
 VERSION      ?= $(shell expr `date +%Y.%m.%d | cut -c 3-`)
-COMMIT       := $(shell git rev-parse --short HEAD)
+COMMIT       ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILD_DATE   := `date +%FT%T%z`
-LD_FLAGS     := "-X 'mcp-server/cmd/server/version.VERSION=$(VERSION)' -X 'mcp-server/cmd/server/version.Release=$(RELEASE)' -X 'mcp-server/cmd/server/version.Commit=$(COMMIT)' -X 'mcp-server/cmd/server/version.BuildDate=$(BUILD_DATE)'"
+LD_FLAGS     := "-X 'mcp-server/cmd/version.VERSION=$(VERSION)' -X 'mcp-server/cmd/version.Release=$(RELEASE)' -X 'mcp-server/cmd/version.Commit=$(COMMIT)' -X 'mcp-server/cmd/version.BuildDate=$(BUILD_DATE)'"
 GOARCH       ?= amd64
 GOOS         ?= $(shell go env GOOS)
 CGO_ENABLED  ?= 0
@@ -107,6 +107,6 @@ all: package ## Build, test, and package everything
 
 docker-build: ## Build Docker image (use DOCKER_TAG to customize tag, e.g., make docker-build DOCKER_TAG=harvest-mcp:dev)
 	@echo "Building Docker image..."
-	@cd .. && docker build -f mcp/Dockerfile --build-arg GO_VERSION=$(GO_VERSION) -t $(DOCKER_TAG) .
+	@cd .. && docker build -f mcp/Dockerfile --build-arg GO_VERSION=$(GO_VERSION) --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) -t $(DOCKER_TAG) .
 	@echo "✅ Docker image built: $(DOCKER_TAG)"
 
