@@ -166,7 +166,8 @@ pipeline {
                             steps {
                                 sh '''
                                 echo "Installing Docker"
-                                curl -O $DOCKER && docker load -i docker_harvest.tar
+                                curl -fsSL -O "$DOCKER"
+                                docker load -i docker_harvest.tar
                                 rm -rf $WORKSPACE/docker
                                 mkdir $WORKSPACE/docker
                                 cd $WORKSPACE/docker
@@ -192,13 +193,22 @@ pipeline {
                             steps {
                                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
                                     sh '''
-                                    curl -O $DOCKER_MCP && docker load -i docker_harvest_mcp.tar
+                                    curl -fsSL -O "$DOCKER_MCP"
+                                    docker load -i docker_harvest_mcp.tar
                                     docker run -d --name harvest-mcp --network host \
                                       -e HARVEST_TSDB_URL=http://localhost:9090 \
                                       ghcr.io/netapp/harvest-mcp:latest start --http --port 8082
                                     curl -fsS --retry 20 --retry-delay 3 --retry-connrefused http://localhost:8082/health
-                                    MCP_SMOKE=1 MCP_SMOKE_ENV_FILE=/home/ontapmcpfiles/.ontap-mcp.env bash $WORKSPACE/harvest/integration/test/test.sh
+                                    rc=0
+                                    MCP_SMOKE=1 MCP_EXPECTED_VERSION="$VERSION" MCP_SMOKE_ENV_FILE=/home/ontapmcpfiles/.ontap-mcp.env bash $WORKSPACE/harvest/integration/test/test.sh > mcp_smoke_out.txt 2>&1 || rc=$?
+                                    cat mcp_smoke_out.txt
+                                    exit $rc
                                     '''
+                                    script {
+                                        if (fileExists('mcp_smoke_out.txt') && readFile('mcp_smoke_out.txt').contains('--- SKIP: TestMCPSmoke/llm')) {
+                                            unstable('harvest-mcp LLM check was skipped')
+                                        }
+                                    }
                                 }
                             }
                             post {
@@ -207,7 +217,7 @@ pipeline {
                                     docker logs harvest-mcp > mcp_logs.txt 2>&1 || true
                                     docker rm --force harvest-mcp || true
                                     '''
-                                    archiveArtifacts artifacts: "mcp_logs.txt", fingerprint: true, allowEmptyArchive: true
+                                    archiveArtifacts artifacts: "mcp_logs.txt,mcp_smoke_out.txt", fingerprint: true, allowEmptyArchive: true
                                 }
                             }
                         }
@@ -253,7 +263,8 @@ pipeline {
                             steps {
                                 sh '''
                                 echo "Installing Docker FIPS"
-                                curl -O $DOCKER_FIPS && docker load -i docker_harvest_fips.tar
+                                curl -fsSL -O "$DOCKER_FIPS"
+                                docker load -i docker_harvest_fips.tar
                                 rm -rf $WORKSPACE/docker
                                 mkdir $WORKSPACE/docker
                                 cd $WORKSPACE/docker

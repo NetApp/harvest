@@ -22,11 +22,13 @@ import (
 	"github.com/openai/openai-go/v3/option"
 )
 
+// Time budget: the data wait plus one stuck LLM call must fit in mcpSmokeTimeout.
 const (
-	mcpSmokeDefaultModel = "gpt-4.1"
-	mcpSmokeMaxIter      = 5
-	mcpSmokeDataWait     = 4 * time.Minute
-	mcpSmokeDataPoll     = 10 * time.Second
+	mcpSmokeTimeout        = 10 * time.Minute
+	mcpSmokeDataWait       = 4 * time.Minute // pollers restart just before this test
+	mcpSmokeLLMCallTimeout = 3 * time.Minute // one completion, including SDK retries
+	mcpSmokeToolTimeout    = 2 * time.Minute // one harvest-mcp tool call
+	mcpSmokeMaxRounds      = 8
 )
 
 var mcpSmokePrompts = []string{
@@ -36,7 +38,7 @@ var mcpSmokePrompts = []string{
 func TestMCPSmoke(t *testing.T) {
 	cmds.SkipIfMissing(t, cmds.MCPSmoke)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), mcpSmokeTimeout)
 	defer cancel()
 
 	mcpURL := cmp.Or(os.Getenv("MCP_URL"), "http://localhost:8082")
@@ -46,6 +48,14 @@ func TestMCPSmoke(t *testing.T) {
 		t.Fatalf("connect to harvest-mcp at %s: %v", mcpURL, err)
 	}
 	defer func() { _ = session.Close() }()
+
+	// MCP_EXPECTED_VERSION is the VERSION the image was built with; a mismatch means an older image is running.
+	// VERSION itself can't be used because test.sh invents one when none is given.
+	if want := os.Getenv("MCP_EXPECTED_VERSION"); want != "" {
+		if got := session.InitializeResult().ServerInfo.Version; !strings.HasPrefix(got, want+"-") {
+			t.Fatalf("harvest-mcp reports version %q, want %s-*; an old image may be running", got, want)
+		}
+	}
 
 	tools, err := session.ListTools(ctx, nil)
 	if err != nil {
@@ -76,37 +86,48 @@ func testMCPProtocol(ctx context.Context, t *testing.T, session *mcp.ClientSessi
 		}
 	}
 
-	waitForClusterStatus(ctx, t)
+	const clusterStatusQuery = "count(cluster_new_status)"
+	compareStable(ctx, t, "metrics_query "+clusterStatusQuery,
+		func() []string {
+			var d promVectorData
+			promGet(ctx, t, "/api/v1/query", url.Values{"query": {clusterStatusQuery}}, &d)
+			return d.values()
+		},
+		func() []string {
+			var d promVectorData
+			mcpGet(ctx, t, session, "metrics_query", map[string]any{"query": clusterStatusQuery}, &d)
+			return d.values()
+		})
 
-	compareCount(ctx, t, session, "count(cluster_new_status)")
+	compareStable(ctx, t, "list_label_values cluster",
+		func() []string {
+			var clusters []string
+			promGet(ctx, t, "/api/v1/label/cluster/values", nil, &clusters)
+			slices.Sort(clusters)
+			return clusters
+		},
+		func() []string {
+			var d struct {
+				LabelValues []string `json:"label_values"`
+			}
+			mcpGet(ctx, t, session, "list_label_values", map[string]any{"label": "cluster"}, &d)
+			slices.Sort(d.LabelValues)
+			return d.LabelValues
+		})
 
-	// The label values endpoint without a time range still lists clusters whose series just went stale,
-	// so a poller restart can't change this comparison.
-	text := callToolOK(ctx, t, session, "list_label_values", map[string]any{"label": "cluster"})
-	var labels struct {
-		Status string `json:"status"`
-		Data   struct {
-			LabelValues []string `json:"label_values"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal([]byte(text), &labels); err != nil {
-		t.Fatalf("decode list_label_values result: %v; result: %s", err, truncate(text))
-	}
-	if labels.Status != "success" {
-		t.Fatalf("list_label_values status = %q, want success", labels.Status)
-	}
-	var directClusters []string
-	promGet(ctx, t, "/api/v1/label/cluster/values", nil, &directClusters)
-	slices.Sort(labels.Data.LabelValues)
-	slices.Sort(directClusters)
-	if !slices.Equal(labels.Data.LabelValues, directClusters) {
-		t.Fatalf("list_label_values cluster returned %v, Prometheus returned %v", labels.Data.LabelValues, directClusters)
-	}
-
-	// infrastructure_health content depends on live cluster state, so only check it produced a report.
-	text = callToolOK(ctx, t, session, "infrastructure_health", map[string]any{})
+	// infrastructure_health findings depend on live cluster state, so only check that every query in it ran.
+	text := callToolOK(ctx, t, session, "infrastructure_health", map[string]any{})
 	if !strings.Contains(text, "## ONTAP Infrastructure Health Report") {
 		t.Fatalf("infrastructure_health did not return a health report: %s", truncate(text))
+	}
+	var failed []string
+	for line := range strings.Lines(text) {
+		if strings.Contains(line, "Error querying") {
+			failed = append(failed, strings.TrimSpace(line))
+		}
+	}
+	if len(failed) > 0 {
+		t.Fatalf("infrastructure_health had failing checks:\n%s", strings.Join(failed, "\n"))
 	}
 }
 
@@ -142,73 +163,47 @@ func callToolOK(ctx context.Context, t *testing.T, session *mcp.ClientSession, n
 	return text
 }
 
-// compareCount fails only when Prometheus held still and harvest-mcp still disagreed,
-// so pollers restarting mid-check can't look like an MCP bug.
-func compareCount(ctx context.Context, t *testing.T, session *mcp.ClientSession, query string) {
+// mcpGet calls a harvest-mcp tool that returns a Prometheus-style {status, data} JSON result and decodes data into out.
+func mcpGet(ctx context.Context, t *testing.T, session *mcp.ClientSession, tool string, args map[string]any, out any) {
 	t.Helper()
-	const attempts = 3
-	for i := range attempts {
-		var before, after promVectorData
-		promGet(ctx, t, "/api/v1/query", url.Values{"query": {query}}, &before)
-		got := mcpVectorValues(ctx, t, session, query)
-		promGet(ctx, t, "/api/v1/query", url.Values{"query": {query}}, &after)
-
-		if want := before.values(); slices.Equal(want, after.values()) {
-			if len(want) == 0 {
-				t.Fatalf("Prometheus returned no series for %s; Harvest data is not reaching Prometheus", query)
-			}
-			if !slices.Equal(got, want) {
-				t.Fatalf("metrics_query %s returned %v, Prometheus returned %v", query, got, want)
-			}
-			return
-		}
-		slog.Info("Prometheus changed during comparison",
-			slog.Any("before", before.values()), slog.Any("after", after.values()),
-			slog.Int("attempt", i+1), slog.Int("of", attempts))
-		if i < attempts-1 {
-			sleepCtx(ctx, t, mcpSmokeDataPoll)
-		}
-	}
-	t.Fatalf("Prometheus kept changing during %s comparison; pollers may still be restarting", query)
-}
-
-// mcpVectorValues runs query through metrics_query and returns its sorted sample values.
-func mcpVectorValues(ctx context.Context, t *testing.T, session *mcp.ClientSession, query string) []string {
-	t.Helper()
-	text := callToolOK(ctx, t, session, "metrics_query", map[string]any{"query": query})
+	text := callToolOK(ctx, t, session, tool, args)
 	var resp struct {
-		Status string         `json:"status"`
-		Data   promVectorData `json:"data"`
+		Status string          `json:"status"`
+		Data   json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal([]byte(text), &resp); err != nil {
-		t.Fatalf("decode metrics_query result: %v; result: %s", err, truncate(text))
+		t.Fatalf("decode %s result: %v; result: %s", tool, err, truncate(text))
 	}
 	if resp.Status != "success" {
-		t.Fatalf("metrics_query status = %q, want success", resp.Status)
+		t.Fatalf("%s status = %q, want success", tool, resp.Status)
 	}
-	return resp.Data.values()
+	if err := json.Unmarshal(resp.Data, out); err != nil {
+		t.Fatalf("decode %s data: %v; result: %s", tool, err, truncate(text))
+	}
 }
 
-// waitForClusterStatus waits until Prometheus has cluster_new_status data. The Install Docker stage
-// restarts every poller just before this test runs, so the series can be stale until they poll again.
-func waitForClusterStatus(ctx context.Context, t *testing.T) {
+// compareStable reads Prometheus directly before and after asking harvest-mcp, and compares only once Prometheus
+// returns the same non-empty result twice. The Install Docker stage restarts every poller just before this test,
+// so data can be missing or changing; that is waited out, and only a disagreement while Prometheus held still fails.
+func compareStable(ctx context.Context, t *testing.T, what string, direct, viaMCP func() []string) {
 	t.Helper()
+	const poll = 10 * time.Second
 	deadline := time.Now().Add(mcpSmokeDataWait)
 	for {
-		var data promVectorData
-		err := promQuery(ctx, "/api/v1/query", url.Values{"query": {"count(cluster_new_status)"}}, &data)
-		switch {
-		case err != nil:
-			slog.Info("waiting for Prometheus", slog.Any("err", err))
-		case len(data.Result) == 0:
-			slog.Info("waiting for cluster_new_status in Prometheus")
-		default:
+		before, got, after := direct(), viaMCP(), direct()
+		if len(before) > 0 && slices.Equal(before, after) {
+			if !slices.Equal(got, before) {
+				t.Fatalf("%s: harvest-mcp returned %v, Prometheus returned %v", what, got, before)
+			}
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("no cluster_new_status in Prometheus after %s; pollers may still be restarting", mcpSmokeDataWait)
+			t.Fatalf("%s: no stable Prometheus data after %s (last: %v then %v); pollers may still be restarting",
+				what, mcpSmokeDataWait, before, after)
 		}
-		sleepCtx(ctx, t, mcpSmokeDataPoll)
+		slog.Info("waiting for stable Prometheus data", slog.String("check", what),
+			slog.Any("before", before), slog.Any("after", after))
+		sleepCtx(ctx, t, poll)
 	}
 }
 
@@ -216,7 +211,7 @@ func sleepCtx(ctx context.Context, t *testing.T, d time.Duration) {
 	t.Helper()
 	select {
 	case <-ctx.Done():
-		t.Fatalf("waiting for Prometheus data: %v", ctx.Err())
+		t.Fatalf("smoke test ran out of time while waiting: %v", ctx.Err())
 	case <-time.After(d):
 	}
 }
@@ -225,12 +220,6 @@ func sleepCtx(ctx context.Context, t *testing.T, d time.Duration) {
 // Failures name the direct query so they aren't mistaken for harvest-mcp problems.
 func promGet(ctx context.Context, t *testing.T, path string, params url.Values, out any) {
 	t.Helper()
-	if err := promQuery(ctx, path, params, out); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func promQuery(ctx context.Context, path string, params url.Values, out any) error {
 	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
@@ -240,11 +229,11 @@ func promQuery(ctx context.Context, path string, params url.Values, out any) err
 	}
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u, http.NoBody)
 	if err != nil {
-		return fmt.Errorf("direct Prometheus query %s: %w", path, err)
+		t.Fatalf("direct Prometheus query %s: %v", path, err)
 	}
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("direct Prometheus query %s: %w", path, err)
+		t.Fatalf("direct Prometheus query %s: %v", path, err)
 	}
 	defer func() { _ = res.Body.Close() }()
 
@@ -253,15 +242,14 @@ func promQuery(ctx context.Context, path string, params url.Values, out any) err
 		Data   json.RawMessage `json:"data"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
-		return fmt.Errorf("direct Prometheus query %s: decode: %w", path, err)
+		t.Fatalf("direct Prometheus query %s: decode: %v", path, err)
 	}
 	if res.StatusCode != http.StatusOK || body.Status != "success" {
-		return fmt.Errorf("direct Prometheus query %s: HTTP %d, status %q", path, res.StatusCode, body.Status)
+		t.Fatalf("direct Prometheus query %s: HTTP %d, status %q", path, res.StatusCode, body.Status)
 	}
 	if err := json.Unmarshal(body.Data, out); err != nil {
-		return fmt.Errorf("direct Prometheus query %s: decode data: %w", path, err)
+		t.Fatalf("direct Prometheus query %s: decode data: %v", path, err)
 	}
-	return nil
 }
 
 // testMCPWithLLM runs each smoke prompt through an LLM that uses harvest-mcp tools.
@@ -271,23 +259,24 @@ func testMCPWithLLM(ctx context.Context, t *testing.T, session *mcp.ClientSessio
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg["LLM_USER"] == "" || cfg["LLM_TOKEN"] == "" {
+	if cfg.User == "" || cfg.Token == "" {
 		if path := os.Getenv("MCP_SMOKE_ENV_FILE"); path != "" {
 			t.Fatalf("LLM_USER and LLM_TOKEN must be set in MCP_SMOKE_ENV_FILE %s", path)
 		}
 		t.Skip("LLM_USER and LLM_TOKEN not set and MCP_SMOKE_ENV_FILE not configured; skipping LLM check")
 	}
-	cfg["LLM_MODEL"] = cmp.Or(cfg["LLM_MODEL"], mcpSmokeDefaultModel)
-	slog.Info("harvest-mcp smoke LLM", slog.String("model", cfg["LLM_MODEL"]))
+	cfg.Model = cmp.Or(cfg.Model, "gpt-4.1")
+	slog.Info("harvest-mcp smoke LLM", slog.String("model", cfg.Model))
 
 	llm := openai.NewClient(
-		option.WithAPIKey(cfg["LLM_TOKEN"]),
-		option.WithBaseURL(cmp.Or(cfg["LLM_PROXY"], "https://llm-proxy-api.ai.openeng.netapp.com/v1")),
-		option.WithMaxRetries(3),
+		option.WithAPIKey(cfg.Token),
+		option.WithBaseURL(cmp.Or(cfg.Proxy, "https://llm-proxy-api.ai.openeng.netapp.com/v1")),
 	)
 
 	tools := make([]openai.ChatCompletionToolUnionParam, 0, len(mcpTools))
+	known := make(map[string]bool, len(mcpTools))
 	for _, tool := range mcpTools {
+		known[tool.Name] = true
 		schema, _ := tool.InputSchema.(map[string]any)
 		tools = append(tools, openai.ChatCompletionFunctionTool(openai.FunctionDefinitionParam{
 			Name:        tool.Name,
@@ -298,38 +287,37 @@ func testMCPWithLLM(ctx context.Context, t *testing.T, session *mcp.ClientSessio
 
 	for i, prompt := range mcpSmokePrompts {
 		t.Run(fmt.Sprintf("prompt_%d", i+1), func(t *testing.T) {
-			runSmokePrompt(ctx, t, &llm, cfg, session, tools, prompt)
+			runSmokePrompt(ctx, t, &llm, cfg, session, tools, known, prompt)
 		})
 	}
 }
 
 // runSmokePrompt sends one prompt in a fresh conversation and checks that the LLM answers using harvest-mcp tools.
-func runSmokePrompt(ctx context.Context, t *testing.T, llm *openai.Client, cfg map[string]string, session *mcp.ClientSession, tools []openai.ChatCompletionToolUnionParam, prompt string) {
+func runSmokePrompt(ctx context.Context, t *testing.T, llm *openai.Client, cfg llmConfig, session *mcp.ClientSession,
+	tools []openai.ChatCompletionToolUnionParam, known map[string]bool, prompt string) {
 	messages := []openai.ChatCompletionMessageParamUnion{openai.UserMessage(prompt)}
 	okCalls := 0
-	for i := range mcpSmokeMaxIter {
+	for i := range mcpSmokeMaxRounds {
 		params := openai.ChatCompletionNewParams{
-			Model:       cfg["LLM_MODEL"],
-			Messages:    messages,
-			Tools:       tools,
-			Temperature: openai.Float(0),
-			User:        openai.String(cfg["LLM_USER"]),
+			Model:    cfg.Model,
+			Messages: messages,
+			Tools:    tools,
+			User:     openai.String(cfg.User),
 		}
-		if i == 0 {
+		switch i {
+		case 0:
 			params.ToolChoice = openai.ChatCompletionToolChoiceOptionUnionParam{OfAuto: openai.String("required")}
+		case mcpSmokeMaxRounds - 1:
+			// Make the model answer from the tool results it has instead of running out of rounds.
+			params.ToolChoice = openai.ChatCompletionToolChoiceOptionUnionParam{OfAuto: openai.String("none")}
 		}
 
-		completion, err := llm.Chat.Completions.New(ctx, params)
+		// Each call gets its own deadline, shorter than the test's, so a stuck LLM proxy skips instead of failing.
+		callCtx, cancel := context.WithTimeout(ctx, mcpSmokeLLMCallTimeout)
+		completion, err := llm.Chat.Completions.New(callCtx, params)
+		cancel()
 		if err != nil {
-			if apiErr, ok := errors.AsType[*openai.Error](err); ok {
-				switch apiErr.StatusCode {
-				case http.StatusBadRequest:
-					t.Fatalf("LLM rejected request (invalid tool schema or model %q): %v", cfg["LLM_MODEL"], err)
-				case http.StatusUnauthorized, http.StatusForbidden:
-					t.Fatalf("LLM rejected credentials (HTTP %d); check LLM_TOKEN in MCP_SMOKE_ENV_FILE: %v", apiErr.StatusCode, err)
-				}
-			}
-			t.Skipf("LLM unavailable, skipping: %v", err)
+			handleLLMError(ctx, t, cfg.Model, err)
 		}
 		if len(completion.Choices) == 0 {
 			t.Skip("LLM returned no choices, skipping")
@@ -349,38 +337,66 @@ func runSmokePrompt(ctx context.Context, t *testing.T, llm *openai.Client, cfg m
 
 		messages = append(messages, msg.ToParam())
 		for _, call := range msg.ToolCalls {
-			text, ok := runLLMToolCall(ctx, session, call.Function.Name, call.Function.Arguments)
+			text, ok := runLLMToolCall(ctx, t, session, known, call.Function.Name, call.Function.Arguments)
 			if ok {
 				okCalls++
 			}
 			messages = append(messages, openai.ToolMessage(text, call.ID))
 		}
 	}
-	t.Fatalf("LLM did not finish within %d iterations", mcpSmokeMaxIter)
+	t.Fatalf("LLM did not finish within %d rounds", mcpSmokeMaxRounds)
+}
+
+// handleLLMError fails on errors that point at the test setup or harvest-mcp and skips on transient LLM-side errors.
+func handleLLMError(ctx context.Context, t *testing.T, model string, err error) {
+	t.Helper()
+	if ctx.Err() != nil {
+		t.Fatalf("smoke test ran out of time: %v", err)
+	}
+	apiErr, ok := errors.AsType[*openai.Error](err)
+	if !ok {
+		t.Skipf("LLM unreachable, skipping: %v", err)
+	}
+	switch code := apiErr.StatusCode; {
+	case code == http.StatusUnauthorized || code == http.StatusForbidden:
+		t.Fatalf("LLM rejected credentials (HTTP %d); check LLM_TOKEN in MCP_SMOKE_ENV_FILE: %s", code, apiErr.Message)
+	case code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500:
+		t.Skipf("LLM unavailable (HTTP %d), skipping: %s", code, apiErr.Message)
+	default:
+		t.Fatalf("LLM rejected request (HTTP %d) for model %q: %s", code, model, apiErr.Message)
+	}
 }
 
 // runLLMToolCall calls the tool the LLM asked for and returns the text to send back and whether the call succeeded.
-func runLLMToolCall(ctx context.Context, session *mcp.ClientSession, name, rawArgs string) (string, bool) {
+// Unknown tool names and tool errors go back to the LLM because the model can cause them; a failed call to
+// harvest-mcp fails the test.
+func runLLMToolCall(ctx context.Context, t *testing.T, session *mcp.ClientSession, known map[string]bool, name, rawArgs string) (string, bool) {
+	t.Helper()
+	if !known[name] {
+		slog.Warn("tool call failed", slog.String("tool", name), slog.String("result", "unknown tool"))
+		return fmt.Sprintf("Error: unknown tool %q", name), false
+	}
 	var args map[string]any
 	if err := json.Unmarshal([]byte(rawArgs), &args); err != nil {
 		slog.Warn("tool call failed", slog.String("tool", name), slog.String("args", rawArgs), slog.String("result", "invalid arguments: "+err.Error()))
 		return "Error: invalid arguments: " + err.Error(), false
 	}
 	text, isError, err := callTool(ctx, session, name, args)
-	switch {
-	case err != nil:
-		text = "Error: " + err.Error()
-	case isError:
-		text = "Error: " + text
-	default:
-		slog.Info("tool called", slog.String("tool", name), slog.Bool("ok", true))
-		return text, true
+	if err != nil {
+		t.Fatalf("harvest-mcp tool %s failed: %v", name, err)
 	}
-	slog.Warn("tool call failed", slog.String("tool", name), slog.String("args", rawArgs), slog.String("result", truncate(text)))
-	return text, false
+	if isError {
+		slog.Warn("tool call failed", slog.String("tool", name), slog.String("args", rawArgs), slog.String("result", truncate(text)))
+		return "Error: " + text, false
+	}
+	slog.Info("tool called", slog.String("tool", name), slog.Bool("ok", true))
+	return text, true
 }
 
+// callTool calls a harvest-mcp tool with mcpSmokeToolTimeout so a hanging tool fails quickly and is named.
 func callTool(ctx context.Context, session *mcp.ClientSession, name string, args map[string]any) (string, bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, mcpSmokeToolTimeout)
+	defer cancel()
 	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
 	if err != nil {
 		return "", false, err
@@ -394,14 +410,23 @@ func callTool(ctx context.Context, session *mcp.ClientSession, name string, args
 	return sb.String(), res.IsError, nil
 }
 
-// loadLLMConfig returns LLM_USER, LLM_TOKEN, LLM_PROXY and LLM_MODEL from the environment, falling back to the
+type llmConfig struct {
+	User, Token, Proxy, Model string
+}
+
+// loadLLMConfig reads LLM_USER, LLM_TOKEN, LLM_PROXY and LLM_MODEL from the environment, falling back to the
 // KEY=VALUE file named by MCP_SMOKE_ENV_FILE. The file is parsed here rather than sourced by the shell
 // so Jenkins command tracing cannot print the token.
-func loadLLMConfig() (map[string]string, error) {
-	keys := []string{"LLM_USER", "LLM_TOKEN", "LLM_PROXY", "LLM_MODEL"}
-	cfg := make(map[string]string, len(keys))
-	for _, k := range keys {
-		cfg[k] = os.Getenv(k)
+func loadLLMConfig() (llmConfig, error) {
+	var cfg llmConfig
+	fields := map[string]*string{
+		"LLM_USER":  &cfg.User,
+		"LLM_TOKEN": &cfg.Token,
+		"LLM_PROXY": &cfg.Proxy,
+		"LLM_MODEL": &cfg.Model,
+	}
+	for k, p := range fields {
+		*p = os.Getenv(k)
 	}
 
 	path := os.Getenv("MCP_SMOKE_ENV_FILE")
@@ -410,7 +435,7 @@ func loadLLMConfig() (map[string]string, error) {
 	}
 	f, err := os.Open(path) //nolint:gosec
 	if err != nil {
-		return nil, fmt.Errorf("cannot open MCP_SMOKE_ENV_FILE: %w", err)
+		return cfg, fmt.Errorf("cannot open MCP_SMOKE_ENV_FILE: %w", err)
 	}
 	defer func() { _ = f.Close() }()
 
@@ -424,13 +449,12 @@ func loadLLMConfig() (map[string]string, error) {
 		if !ok {
 			continue
 		}
-		key = strings.TrimSpace(key)
-		if v, wanted := cfg[key]; wanted && v == "" {
-			cfg[key] = strings.Trim(strings.TrimSpace(value), `"'`)
+		if p, wanted := fields[strings.TrimSpace(key)]; wanted && *p == "" {
+			*p = strings.Trim(strings.TrimSpace(value), `"'`)
 		}
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("read MCP_SMOKE_ENV_FILE: %w", err)
+		return cfg, fmt.Errorf("read MCP_SMOKE_ENV_FILE: %w", err)
 	}
 	return cfg, nil
 }

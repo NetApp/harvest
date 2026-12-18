@@ -6,10 +6,10 @@ replace github.com/netapp/harvest/v2 => ../
 
 require (
 	github.com/gophertools/requests/v2 v2.26.0
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/netapp/harvest/v2 v2.0.0-20260810113142-174afaf73702
 	github.com/openai/openai-go/v3 v3.111.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 )
 
 require (
