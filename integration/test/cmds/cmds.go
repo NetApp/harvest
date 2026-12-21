@@ -38,6 +38,7 @@ const (
 	InstallDocker     = "INSTALL_DOCKER"
 	InstallNative     = "INSTALL_NATIVE"
 	InstallRPM        = "INSTALL_RPM"
+	MCPSmoke          = "MCP_SMOKE"
 	Regression        = "REGRESSION"
 	UpgradeRPM        = "UPGRADE_RPM"
 	STOP              = "STOP"
