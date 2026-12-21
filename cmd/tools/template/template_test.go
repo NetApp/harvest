@@ -277,6 +277,7 @@ func TestUnmarshalModelEmpty(t *testing.T) {
 		assert.ErrorIs(t, err, errs.ErrEmptyTemplate)
 	}
 }
+
 // TestExportLabelsExist ensures that the values in the `export_options` section of a template are listed in the
 // counters section of the template or created from plugins.
 // Few notes on special cases:

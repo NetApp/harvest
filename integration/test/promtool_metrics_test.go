@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Netapp/harvest-automation/test/cmds"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -34,6 +35,12 @@ var allowedList = []string{
 func TestPrometheusMetrics(t *testing.T) {
 	cmds.SkipIfMissing(t, cmds.CheckMetrics)
 	ports := []int{12990, 12992, 12993, 12994}
+	if os.Getenv(cmds.ESeries) != "" {
+		ports = ports[:0]
+		for _, port := range eseriesPromPorts(t) {
+			ports = append(ports, port)
+		}
+	}
 	for _, port := range ports {
 		checkMetrics(t, port)
 	}
