@@ -34,6 +34,7 @@ const (
 	CheckMetrics      = "CHECK_METRICS"
 	CopyDockerLogs    = "COPY_DOCKER_LOGS"
 	ESeries           = "ESERIES"
+	ESeriesRegression = "ESERIES_REGRESSION"
 	InstallDocker     = "INSTALL_DOCKER"
 	InstallNative     = "INSTALL_NATIVE"
 	InstallRPM        = "INSTALL_RPM"

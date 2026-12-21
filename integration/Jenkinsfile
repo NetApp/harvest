@@ -263,7 +263,7 @@ pipeline {
                             steps {
                                 sh """
                                 export VERSION=$VERSION
-                                ESERIES=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                ESERIES=1 ESERIES_REGRESSION=1 bash $WORKSPACE/harvest/integration/test/test.sh
                                 """
                             }
                             post {
