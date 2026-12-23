@@ -5,6 +5,7 @@ import (
 	"github.com/netapp/harvest/v2/pkg/collector"
 	"github.com/netapp/harvest/v2/pkg/slogx"
 	"log/slog"
+	"maps"
 	"time"
 
 	"github.com/netapp/harvest/v2/cmd/collectors"
@@ -152,7 +153,7 @@ func (a *Aggregate) collectObjectStoreData(aggrSpaceMat, data *matrix.Matrix) {
 			a.SLogger.Warn("Unable to find aggregate instance", slog.String("key", key))
 			continue
 		}
-		instance.SetLabels(aggrInstance.GetLabels())
+		instance.SetLabels(maps.Clone(aggrInstance.GetLabels()))
 		instance.SetLabel("tier", tierName)
 		instance.SetLabel("bin_num", binNum)
 
