@@ -16,6 +16,7 @@ pipeline {
         string(name: 'DOCKER_MCP',  defaultValue: '', description: 'http url of harvest-mcp docker tar')
         string(name: 'RPM',     defaultValue: '', description: 'http url of rpm file')
         string(name: 'NATIVE',  defaultValue: '', description: 'http url of native tar file')
+        string(name: 'STORAGEGRID', defaultValue: 'true', description: 'true to run the StorageGrid smoke test on the docker build, false to skip it')
     }
     environment {
         BUILD_ID="dontKillMe"
@@ -241,6 +242,79 @@ pipeline {
                                         docker ps -q | xargs docker stop | xargs docker rm --force
                                     """
                                     archiveArtifacts artifacts: "docker_logs.zip", fingerprint: true
+                                }
+                            }
+                        }
+                    }
+                }
+                stage('DOCKER_STORAGEGRID') {
+                    when {
+                        beforeAgent true
+                        expression {
+                            return params.STORAGEGRID == 'true'
+                        }
+                    }
+                    agent {
+                        label "docker"
+                    }
+                    stages('Test on Docker Pkg with StorageGrid') {
+                        stage('Setup') {
+                            steps {
+                                printNodeInfo()
+                                cleanWs()
+                                stopAndRemoveDockers()
+                                setupWorkspace()
+                                sh '''
+                                cp /home/harvestfiles/harvest.yml $WORKSPACE/harvest/integration/test/harvest.yml
+                                '''
+                            }
+                        }
+                        stage('Install Docker StorageGrid') {
+                            steps {
+                                sh '''
+                                echo "Installing Docker for StorageGrid"
+                                curl -O $DOCKER && docker load -i docker_harvest.tar
+                                rm -rf $WORKSPACE/docker
+                                mkdir $WORKSPACE/docker
+                                cd $WORKSPACE/docker
+                                cp -rf $WORKSPACE/harvest/integration/test/harvest.yml .
+                                docker run --rm \
+                                  --entrypoint "bin/harvest" \
+                                  --volume "$(pwd):/opt/temp" \
+                                  --volume "$(pwd)/harvest.yml:/opt/harvest/harvest.yml" \
+                                  ghcr.io/netapp/harvest:latest \
+                                  generate docker full \
+                                  --output harvest-compose.yml \
+                                  --image ghcr.io/netapp/harvest:latest
+                                docker compose -f prom-stack.yml -f harvest-compose.yml up -d --remove-orphans
+                                sleep 1m
+                                if [ -z "$(docker ps -q --filter name=poller)" ]; then
+                                    echo "No StorageGrid pollers running"
+                                    docker ps -a
+                                    exit 1
+                                fi
+                                '''
+                            }
+                        }
+                        stage('Running Test') {
+                            steps {
+                                sh """
+                                export VERSION=$VERSION
+                                STORAGEGRID=1 STORAGEGRID_REGRESSION=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                """
+                            }
+                            post {
+                                always {
+                                    sh """
+                                        COPY_DOCKER_LOGS=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                        rm -f docker_storagegrid_logs.zip
+                                        zip -r docker_storagegrid_logs.zip /var/log/harvest
+                                        cd $WORKSPACE/docker
+                                        ANALYZE_DOCKER_LOGS=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                        STORAGEGRID=1 CHECK_METRICS=1 bash $WORKSPACE/harvest/integration/test/test.sh
+                                        docker ps -q | xargs docker stop | xargs docker rm --force
+                                    """
+                                    archiveArtifacts artifacts: "docker_storagegrid_logs.zip", fingerprint: true
                                 }
                             }
                         }

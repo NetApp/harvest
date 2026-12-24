@@ -8,6 +8,7 @@ pipeline {
 		string(name: 'ASUP_MAKE_TARGET', defaultValue: 'production', description: 'make target for AutoSupport binary build|production')
 		string(name: 'DOCKER_PUBLISH', defaultValue: 'false', description: 'true to publish to dockerhub and ghcr.io. A final or point release (RELEASE=1, ASUP_MAKE_TARGET=production) also publishes the Helm chart to oci://ghcr.io/netapp/charts')
 		string(name: 'RUN_TEST', defaultValue: 'true', description: 'false to skip test')
+		string(name: 'RUN_STORAGEGRID_TEST', defaultValue: 'true', description: 'false to skip the StorageGrid docker smoke test')
 		string(name: 'OVERWRITE_DOCKER_LATEST_TAG', defaultValue: 'false', description: 'true to overwrite latest tag at dockerhub. Works only if DOCKER_PUBLISH is true')
     }
 
@@ -314,7 +315,7 @@ pipeline {
                     dockerMcpBuild = "${BUILD_URL}/artifact/docker_harvest_mcp.tar"
                     nativeBuild = "${BUILD_URL}/artifact/harvest-${VERSION}-${RELEASE}_linux_amd64.tar.gz"
                     rpmBuild    = "${BUILD_URL}/artifact/harvest-${VERSION}-${RELEASE}.x86_64.rpm"
-                    build job: 'harvest2_0/smoke', parameters: [string(name: 'VERSION', value: "${VERSION}"), string(name: 'BRANCH', value: "${BRANCH}"), string(name: 'NATIVE', value: "${nativeBuild}"),  string(name: 'RPM', value: "${rpmBuild}"), string(name: 'DOCKER', value: "${dockerBuild}"), string(name: 'DOCKER_FIPS', value: "${dockerBuildFips}"), string(name: 'DOCKER_MCP', value: "${dockerMcpBuild}")]
+                    build job: 'harvest2_0/smoke', parameters: [string(name: 'VERSION', value: "${VERSION}"), string(name: 'BRANCH', value: "${BRANCH}"), string(name: 'NATIVE', value: "${nativeBuild}"),  string(name: 'RPM', value: "${rpmBuild}"), string(name: 'DOCKER', value: "${dockerBuild}"), string(name: 'DOCKER_FIPS', value: "${dockerBuildFips}"), string(name: 'DOCKER_MCP', value: "${dockerMcpBuild}"), string(name: 'STORAGEGRID', value: "${params.RUN_STORAGEGRID_TEST}")]
                 }
             }
         }

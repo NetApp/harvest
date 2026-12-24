@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Netapp/harvest-automation/test/cmds"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -12,6 +13,10 @@ import (
 
 var allowedList = []string{
 	"aggr_power",
+	"bucket_bytes",
+	"bucket_labels",
+	"bucket_objects",
+	"bucket_quota_bytes",
 	"cluster_software_status",
 	"health_lif_alerts",
 	"health_support_alerts",
@@ -34,6 +39,12 @@ var allowedList = []string{
 func TestPrometheusMetrics(t *testing.T) {
 	cmds.SkipIfMissing(t, cmds.CheckMetrics)
 	ports := []int{12990, 12992, 12993, 12994}
+	if os.Getenv(cmds.StorageGrid) != "" {
+		ports = ports[:0]
+		for _, port := range storageGridPromPorts(t) {
+			ports = append(ports, port)
+		}
+	}
 	for _, port := range ports {
 		checkMetrics(t, port)
 	}
