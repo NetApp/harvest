@@ -58,7 +58,9 @@ var storageGridRequiredMetrics = []string{
 
 // storageGridSkipCounters lists metrics from storageGridRequiredMetrics that the CI StorageGrid pollers do not export.
 // Metrics in this map are not validated.
-var storageGridSkipCounters = map[string]bool{}
+var storageGridSkipCounters = map[string]bool{
+	"storagegrid_ilm_awaiting_client_objects": true,
+}
 
 func TestStorageGridPollerMetrics(t *testing.T) {
 	cmds.SkipIfMissing(t, cmds.StorageGridRegression)
